@@ -3,12 +3,19 @@
 Le cœur du projet est le package `skyforge`.
 
 skyforge/
+
 ├── dev.py
+
 ├── forge_core/
+
 ├── forge_mesh/
+
 ├── forge_motion/
+
 ├── forge_draw/
+
 ├── forge_store/
+
 └── tools/
 
 ## Rôle des modules
