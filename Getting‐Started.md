@@ -1,18 +1,24 @@
-## Objectif
+# Getting Started
 
-SkyForge est un package Python pour Houdini. Il est conçu pour être utilisé en développement
-directement dans Houdini via le PYTHONPATH.
+## Purpose
 
-## Installation (dev)
+SkyForge is a Python package for Houdini.  
+It is designed to be used in **development mode**, directly from source, to allow fast iteration
+on tools and Viewer States.
 
-1. Cloner le repo SkyForge
-2. Ajouter le dossier `SkyForge/python` au PYTHONPATH de Houdini
-   - via un package Houdini
-   - ou via houdini.env
+---
 
-## Test rapide
+## Installation (Development Setup)
 
-Dans la Python Shell de Houdini :
+1. Clone the SkyForge repository into your houdini pref path.
+
+Restart Houdini after setting this up.
+
+---
+
+## Quick Test
+
+In Houdini's Python Shell:
 
 ```python
 import skyforge
