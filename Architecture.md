@@ -1,21 +1,73 @@
-SkyForge est pensé autour de 4 grands axes :
+# Architecture
 
-1. Interaction utilisateur (Scene Viewer / Viewer States)
-2. Logique métier (forge_core, forge_mesh, etc.)
-3. Affichage / feedback (forge_draw)
-4. Stockage / état (forge_store)
+SkyForge is built around a clear separation of concerns between:
 
-Schéma simplifié :
+1. User Interaction (Scene Viewer / Python Viewer States)
+2. Tool Logic (forge_core, forge_mesh, forge_motion)
+3. Visualization (forge_draw)
+4. State & Data (forge_store)
 
-Viewer State
-   ↓
-Core / Mesh / Motion
-   ↓
-Store (stash, état, cache)
-   ↓
-Draw (guides, overlays, feedback)
+---
 
-Cette séparation permet :
-- de tester la logique indépendamment
-- de réutiliser les modules
-- de garder les Viewer States légers et lisibles
+## High-Level Flow
+
+Typical flow for an interactive tool:
+
+Viewer State (input, events, UI)
+        ↓
+Core / Mesh / Motion (logic, operations, constraints)
+        ↓
+Store (state, stash, cache, history)
+        ↓
+Draw (guides, overlays, visual feedback)
+        ↓
+Scene Viewer (user sees and interacts again)
+
+---
+
+## Why This Separation?
+
+This architecture allows:
+
+- Cleaner code
+- Easier debugging
+- Reusable logic outside of Viewer States
+- Lighter, more readable Viewer States
+- Independent evolution of:
+  - Interaction layer
+  - Geometry logic
+  - Visualization
+  - Data management
+
+---
+
+## Viewer States as Orchestrators
+
+In SkyForge, Python Viewer States should:
+
+- Handle user input (mouse, keyboard, selections)
+- Decide *what* happens
+- Delegate *how* it happens to:
+  - forge_core
+  - forge_mesh
+  - forge_motion
+- Ask forge_draw to display feedback
+- Ask forge_store to save or restore state
+
+They should **not** contain heavy business logic.
+
+---
+
+## Long-Term Vision
+
+This architecture is designed to support:
+
+- Interactive modeling tools
+- Retopology workflows
+- Gesture-based viewport tools
+- A small pipeline layer (batch render, USD export, publishing tools)
+
+While keeping the codebase:
+- Modular
+- Maintainable
+- Extensible
