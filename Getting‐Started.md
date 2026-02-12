@@ -12,7 +12,7 @@ on tools and Viewer States.
 
 1. Clone the SkyForge repository into your Houdini packages folder.
    On Windows, this is typically:
-   C:\Users\<username>\Documents\houdini21.0\packages\
+   C:\Users\<username>\Documents\houdini<version>\packages\
 
 Restart Houdini after setting this up.
 
