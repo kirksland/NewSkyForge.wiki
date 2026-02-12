@@ -1,5 +1,3 @@
-# Getting Started
-
 ## Objectif
 
 SkyForge est un package Python pour Houdini. Il est conçu pour être utilisé en développement
