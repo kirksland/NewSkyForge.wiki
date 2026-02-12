@@ -10,7 +10,9 @@ on tools and Viewer States.
 
 ## Installation (Development Setup)
 
-1. Clone the SkyForge repository into your houdini pref path.
+1. Clone the SkyForge repository into your Houdini packages folder.
+   On Windows, this is typically:
+   C:\Users\<username>\Documents\houdini21.0\packages\
 
 Restart Houdini after setting this up.
 
