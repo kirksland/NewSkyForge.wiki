@@ -1,30 +1,54 @@
-# Structure du projet
+# Project Structure
 
-Le cœur du projet est le package `skyforge`.
+The core of the project is the `skyforge` Python package.
 
 skyforge/
+├── init.py
 
-├── dev.py
+├── dev.py # Development utilities (hot reload, etc.)
 
-├── forge_core/
+├── forge_core/ # Core logic, helpers, shared systems
 
-├── forge_mesh/
+├── forge_mesh/ # Geometry and mesh-related tools (retopo, etc.)
 
-├── forge_motion/
+├── forge_motion/ # Interaction and transforms (drag, space, movement)
 
-├── forge_draw/
+├── forge_draw/ # Viewport drawing (guides, gizmos, overlays, feedback)
 
-├── forge_store/
+├── forge_store/ # State, stash, cache, data persistence
 
-└── tools/
+└── tools/ # Houdini integration (menus, tools, entry points)
 
-## Rôle des modules
 
-- forge_core : bases communes, helpers, patterns, logique centrale
-- forge_mesh : opérations géométriques, retopo, mesh tools
-- forge_motion : interactions, transformations, drag, spaces, etc.
-- forge_draw : affichage viewport, guides, gizmos, feedback visuel
-- forge_store : stockage d’état, stash, caches, restauration
-- tools : points d’entrée Houdini (menus, tools, viewer states, hooks)
+## Module Responsibilities
 
-Objectif : garder chaque module **clair, réutilisable et découplé**.
+- **forge_core**  
+  Shared foundations: helpers, base classes, common patterns, core systems.
+
+- **forge_mesh**  
+  Geometry-focused logic: mesh operations, retopo helpers, topology tools.
+
+- **forge_motion**  
+  Interaction and transformation logic: dragging, spaces, movement, constraints.
+
+- **forge_draw**  
+  Viewport rendering: guides, overlays, gizmos, visual feedback for tools.
+
+- **forge_store**  
+  Data storage: state management, stash systems, caches, restore mechanisms.
+
+- **tools**  
+  Houdini-facing entry points: menus, tool registration, Viewer State hooks.
+
+---
+
+## Design Principles
+
+- Keep modules **focused and decoupled**
+- Separate:
+  - Interaction (Viewer States)
+  - Logic (core / mesh / motion)
+  - Visualization (draw)
+  - State (store)
+- Make systems **reusable and testable**
+- Keep Viewer States as **thin orchestration layers**
