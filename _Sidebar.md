@@ -7,8 +7,6 @@
 
 # 🧱 Projet
 
-- [Structure du projet](Project-Structure)
-- [Architecture](Architecture)
 - [Conventions de code](Coding-Conventions)
 - [Roadmap](Roadmap)
 
