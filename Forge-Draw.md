@@ -1,7 +1,8 @@
 # forge_draw
 
-The `forge_draw` module contains all **viewport drawing helpers** used to display guides,
-overlays, gizmos, and visual feedback in the Scene Viewer.
+The `forge_draw` module contains **lightweight viewport drawing helpers** used to visualize interactive tools.
+
+It focuses on simple, reusable primitives (such as lines) that can be updated and drawn during viewer state interactions.
 
 ---
 
@@ -13,28 +14,37 @@ overlays, gizmos, and visual feedback in the Scene Viewer.
 Public entry point for the `forge_draw` package.
 
 **Public API:**
-- `LineFX`
+- From `line_fx`:
+  - `LineFX`
 
 ---
 
 ### `forge_draw/line_fx.py`
 
 **Purpose:**  
-Reusable viewport line drawing helper for guides and overlays.
+Provides a small helper class to draw lines in the Houdini viewport.
+
+This is mainly used for:
+- transform axis guides,
+- hovered edge highlights,
+- temporary visual feedback during interactions.
 
 **Main API:**
-- `class LineFX(scene_viewer, name, color, line_width=2.0)`
-- `set_line(p0, p1)` — define line endpoints
-- `draw()` — draw the line in the Scene Viewer
-- `hide()` — disable drawing
+- `LineFX(scene_viewer, name, color, line_width=2.0)`
+- `set_line(p0, p1)`
+- `hide()`
+- `show()`
+- `draw(handle)`
 
 **Typical Use:**  
-Display interactive guides (drag axes, constraints, directions, measurements, etc.).
+- Display the current transform axis during a Move operation
+- Highlight edges during Cut or hover interactions
+- Provide clear, minimal visual feedback for interactive tools
 
 ---
 
 ## Design Notes
 
-- This module is responsible only for **visual feedback**.
-- No tool logic or geometry modification should live here.
-- Keep drawing helpers simple, reusable, and stateless when possible.
+- Keep draw helpers **simple and lightweight**.
+- Avoid tool logic here; this module only handles **visualization primitives**.
+- Viewer States control *when* and *how* these drawables are updated and displayed.
