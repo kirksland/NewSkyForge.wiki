@@ -30,13 +30,6 @@
 - [constant](Constant)
 
 ---
-
-# 🔁 Développement
-
-- [Workflow de développement](Development-Workflow)
-
----
-
 # 🏗️ Pipeline
 
 - [Outils Pipeline](Pipeline-Tools)
