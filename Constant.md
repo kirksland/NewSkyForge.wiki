@@ -37,4 +37,11 @@ These values act as **contracts** between:
 
 ## Usage Convention
 
-Modules and Viewer States should **import the module, not individual names**, t
+Modules and Viewer States should **import the module, not individual names**, to keep imports clean and scalable:
+
+```python
+import skyforge.constants as K
+
+K.PARM_EDGELOOP_SPEC
+K.NODE_CACHE_GEO
+K.MODE_LOCAL
