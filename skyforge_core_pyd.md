@@ -1,33 +1,31 @@
 # SkyForge `skyforge_core.HalfEdgeMesh`
 
-Module C++/Python pour Houdini : construction d’un half-edge mesh compact + utilitaires de boucles (face/vertex/edge loop) + pathfinding A\*/Dijkstra avec coût de virage.
+C++/Python module for Houdini: compact half-edge mesh construction + loop utilities (face/vertex/edge loops) + A*/Dijkstra pathfinding with turn cost.
 
-> Objectif : exposer une topo half-edge rapide et *scriptable* pour les Viewer States (sélection/edge-loop/chemins) quand les outils natifs Houdini sont des boîtes noires.
+> Goal: expose a fast and *scriptable* half-edge topology for Viewer States (selection / edge-loop / path tools) when native Houdini tools behave like black boxes.
 
 ---
 
 ## Installation
 
-### Pré-requis
+### Requirements
 
-- Houdini (Python 3.11 pour H21)
-- Un toolchain C++ (MSVC sur Windows)
+- Houdini (Python 3.11 for H21)
+- A C++ toolchain (MSVC on Windows)
 
 ### Build (Windows / MSVC)
 
-Points à respecter :
+Important:
 
-- Le fichier doit être compilé **en C++** (`.cpp`), sinon tu auras des erreurs type `PyObject_HEAD` / syntax.
-- Vérifie que `cl` est bien invoqué en mode C++ (extension `.cpp` ou option `/TP`).
+- The file **must** be compiled as C++ (`.cpp`), otherwise you will get errors such as `PyObject_HEAD` or invalid syntax.
+- Ensure `cl` is invoked in C++ mode (either via `.cpp` extension or `/TP` flag).
 
-Exemple (idée générale) :
+General idea:
 
-- `build.bat` compile `skyforge_core.cpp` en `.pyd`
-- le `.pyd` doit finir dans ton package `python3.11libs/skyforge/` (ou équivalent)
+- `build.bat` compiles `skyforge_core.cpp` into a `.pyd`
+- The resulting `.pyd` must be placed inside `python3.11libs/skyforge/` (or equivalent package path)
 
-### Vérifier que le bon binaire est chargé
-
-Dans Python Houdini :
+### Verify the correct binary is loaded
 
 ```python
 import skyforge.skyforge_core as core
@@ -40,16 +38,18 @@ print(core.BUILD_ID)
 
 ### Half-edge
 
-Un half-edge (hedge) est une arête **orientée** `src -> dst`. Chaque hedge pointe vers :
+A half-edge (hedge) is a **directed edge** `src -> dst`.
 
-- `next` / `prev` : voisins dans la face
-- `twin` : hedge opposé sur la face adjacente (`dst -> src`)
-- `equiv_next` : chaîne d’“équivalents” (même `src,dst`) si non-manifold/duplication
+Each hedge stores:
+
+- `next` / `prev` → neighbors inside the face
+- `twin` → opposite hedge on adjacent face (`dst -> src`)
+- `equiv_next` → chain of equivalent hedges (same `src,dst`) for non-manifold / duplicates
 
 ### Indices
 
-- Les points sont référencés par leur numéro Houdini (`point().number()`).
-- Les hedges sont référencés par un id entier `he` (index dans les tableaux internes).
+- Points are referenced by their Houdini number (`point().number()`).
+- Hedges are referenced by an integer id `he` (index in internal arrays).
 
 ---
 
@@ -57,7 +57,7 @@ Un half-edge (hedge) est une arête **orientée** `src -> dst`. Chaque hedge poi
 
 ### `HalfEdgeMesh()`
 
-Crée un mesh vide.
+Creates an empty mesh.
 
 ```python
 m = core.HalfEdgeMesh()
@@ -65,10 +65,10 @@ m = core.HalfEdgeMesh()
 
 ### `HalfEdgeMesh(faces, num_points)`
 
-Construit depuis une liste de faces.
+Build from a list of faces.
 
-- `faces`: `list[list[int]]` (indices de points)
-- `num_points`: int
+- `faces`: `list[list[int]]`
+- `num_points`: `int`
 
 ```python
 faces = [[0,1,2,3], [3,2,4,5]]
@@ -77,84 +77,89 @@ m = core.HalfEdgeMesh(faces, 6)
 
 ### `rebuild(faces, num_points)`
 
-Reconstruit depuis `faces`.
-
 ```python
 m.rebuild(faces, num_points)
 ```
 
 ### `rebuild_compact(vtx_points, prim_counts, num_points)`
 
-Chemin recommandé pour Houdini.
+Recommended path when building from Houdini geometry.
 
-- `vtx_points`: séquence d’ints = concat des points par primitive (ordre des vertices)
-- `prim_counts`: séquence d’ints = nombre de vertices par primitive
-- `num_points`: int
+- `vtx_points`: flattened list of vertex point numbers
+- `prim_counts`: vertex count per primitive
+- `num_points`: total point count
 
-Pseudo-extraction Houdini :
+Example extraction:
 
 ```python
 vtx_points = []
 prim_counts = []
+
 for prim in geo.prims():
-    if prim.type() != hou.primType.Polygon: continue
+    if prim.type() != hou.primType.Polygon:
+        continue
+
     nv = prim.numVertices()
-    if nv < 3: continue
+    if nv < 3:
+        continue
+
     prim_counts.append(nv)
     for v in prim.vertices():
         vtx_points.append(v.point().number())
 
-m.rebuild_compact(vtx_points, prim_counts, geo.intrinsicValue("pointcount"))
+m.rebuild_compact(
+    vtx_points,
+    prim_counts,
+    geo.intrinsicValue("pointcount")
+)
 ```
 
 ### `clear()`
 
-Vide le mesh.
+Clears the mesh.
 
 ---
 
-## API — Accès topo
+## API — Topology Access
 
 ### `pt_hedge(a, b) -> he`
 
-Retourne l’id du hedge `a -> b`, ou `-1` si absent.
+Returns hedge id for `a -> b`, or `-1` if not found.
 
 ```python
 he = m.pt_hedge(12, 34)
 ```
 
-### `src(he)`, `dst(he)`
+### `src(he)` / `dst(he)`
 
-Retourne le point source / destination.
+Return source and destination point.
 
 ```python
 a = m.src(he)
 b = m.dst(he)
 ```
 
-### `next(he)`, `prev(he)`
+### `next(he)` / `prev(he)`
 
-Voisins dans la face.
+Face-local neighbors.
 
 ### `twin(he)`
 
-Hedge opposé (peut être `-1` en boundary).
+Opposite hedge (may be `-1` on boundaries).
 
 ### `equiv_next(he)`
 
-Équivalent suivant (non-manifold / duplicates). Peut être `-1`.
+Next equivalent hedge (non-manifold cases).
 
 ---
 
-## API — Boucles
+## API — Loop Utilities
 
-Toutes ces fonctions retournent `list[int]` (liste de hedges).
+All loop functions return `list[int]` (hedge ids).
 
 ### `face_loop(he, max_steps=100000)`
 
-Parcourt la face via `next()` jusqu’au retour au hedge initial.
-
-Usage :
+Traverses a face using `next()` until returning to the starting hedge.
 
 ```python
 loop = m.face_loop(he)
@@ -162,9 +167,13 @@ loop = m.face_loop(he)
 
 ### `vertex_ring_src(he, max_steps=100000)`
 
-One-ring autour du **sommet src(he)**.
+One-ring around `src(he)`.
 
-Trajet : `he -> twin(prev(he)) -> ...`.
+Traversal pattern:
+
+```
+he → twin(prev(he)) → ...
+```
 
 ```python
 ring = m.vertex_ring_src(he)
@@ -172,9 +181,13 @@ ring = m.vertex_ring_src(he)
 
 ### `vertex_ring_dst(he, max_steps=100000)`
 
-One-ring autour du **sommet dst(he)**.
+One-ring around `dst(he)`.
 
-Trajet : `he -> prev(twin(he)) -> ...`.
+Traversal pattern:
+
+```
+he → prev(twin(he)) → ...
+```
 
 ```python
 ring = m.vertex_ring_dst(he)
@@ -182,10 +195,11 @@ ring = m.vertex_ring_dst(he)
 
 ### `edge_loop_quad(he, max_steps=10000, both_dir=1)`
 
-Edge loop “quad strip” : traverse l’arête opposée dans la face puis croise le `twin`.
+Quad-strip edge loop:
 
-- s’arrête si la face n’est pas un quad
-- `both_dir=1` tente de marcher dans les deux sens
+- Cross opposite edge inside the quad
+- Then cross `twin`
+- Stops if face is not a quad
 
 ```python
 eloop = m.edge_loop_quad(he)
@@ -193,9 +207,11 @@ eloop = m.edge_loop_quad(he)
 
 ### `edge_loop_roll(he, max_steps=10000, both_dir=1)`
 
-Edge loop “roll-based”.
+Roll-based traversal.
 
-Définition du roll : `roll(he) = next( twin( next(he) ) )`.
+```
+roll(he) = next( twin( next(he) ) )
+```
 
 ```python
 eloop = m.edge_loop_roll(he)
@@ -220,83 +236,99 @@ astar_turn(
 ) -> list[int]
 ```
 
-### Intuition
+### Cost Model
 
-- L’algorithme cherche un chemin de hedges entre `start_he` et `goal_he`.
-- Le coût combine :
-  - `w_step` par pas
-  -
-    - un coût de virage `w_turn` quand on ne va pas “tout droit”
-  -
-    - une grosse pénalité `backtrack_pen` pour les demi-tours (inverse via `twin`)
+The path cost combines:
 
-### Successors (continuité au sommet `dst`)
+- `w_step` per step
+- `w_turn` when not going straight
+- `backtrack_pen` for U-turns (`twin`)
 
-À partir de `cur` :
+### Successors (continuity at `dst`)
 
-- **straight**: `roll(cur)`
-- **left**: `next(cur)`
-- **right**: `twin(prev(twin(cur)))`
-- **u-turn**: `twin(cur)` (pénalisé)
+From `cur`:
 
-> Pourquoi : si tu ne considères pas `twin(prev(twin(cur)))`, tu loupes un “vrai” virage autour du sommet `dst(cur)` et tu crées des chemins bizarres (circuit/zigzag).
+- **straight** → `roll(cur)`
+- **left** → `next(cur)`
+- **right** → `twin(prev(twin(cur)))`
+- **u-turn** → `twin(cur)` (penalized)
+
+If you omit the **right** successor, valid turns around the vertex are missed and path continuity breaks.
 
 ### `require_quads`
 
-- `1` : ignore les états dont la face courante n’est pas un quad (edge loop propre)
-- `0` : autorise tout
+- `1` → only traverse quad faces
+- `0` → allow all polygons
 
-### Heuristique `P` (A\*)
+### Heuristic (`P`)
 
-- `P=None` : heuristique 0 ⇒ comportement Dijkstra
-- `P` : séquence de floats de longueur `3*num_points` (`x,y,z` par point)
+- `P=None` → behaves like Dijkstra
+- `P` → flat float array `[x0,y0,z0, x1,y1,z1, ...]`
 
-Heuristique utilisée : distance euclidienne entre `dst(cur)` et `dst(goal)`.
+Heuristic used: Euclidean distance between `dst(cur)` and `dst(goal)`.
 
-### Exemple
+### Example
 
 ```python
-# optionnel: positions pour A*
 P = []
 for i in range(num_points):
-    x,y,z = geo.point(i).position()
-    P += [x,y,z]
+    x, y, z = geo.point(i).position()
+    P += [x, y, z]
 
-path = m.astar_turn(start_he, goal_he, w_step=1.0, w_turn=3.0, P=P)
+path = m.astar_turn(
+    start_he,
+    goal_he,
+    w_step=1.0,
+    w_turn=3.0,
+    P=P
+)
 ```
 
 ---
 
-## Formats utiles (Houdini)
+## Houdini Utility Format
 
-### Convertir un chemin en string de type `pA-B pC-D ...`
+Convert hedge list to string format:
 
 ```python
 def hedges_to_string(m, hedges):
-    return " ".join([f"p{m.src(he)}-{m.dst(he)}" for he in hedges])
+    return " ".join(
+        [f"p{m.src(he)}-{m.dst(he)}" for he in hedges]
+    )
 ```
 
-Cette string peut être stockée dans un parm string et relue dans un SOP (group parsing custom / ou via ton pipeline).
+Example output:
+
+```
+p12-34 p34-56 p56-78
+```
+
+Can be stored in a string parameter and parsed later in SOP context.
 
 ---
 
-## Notes / pièges
+## Notes / Pitfalls
 
-- `pt_hedge(a,b)` est **orienté** : si tu veux “trouver l’arête peu importe le sens”, teste `(a,b)` puis `(b,a)`.
-- `twin(he) == -1` sur les boundaries : beaucoup d’opérations (roll/right/u-turn) peuvent échouer ⇒ toujours check `<0`.
-- Non-manifold : `equiv_next` peut créer des chaînes d’équivalents, mais `pt_hedge` retourne un “primary”.
+- `pt_hedge(a,b)` is **oriented**.
+- `twin(he)` may return `-1` on boundaries.
+- Always guard against `< 0` when chaining operations.
+- Non-manifold cases rely on `equiv_next` chains.
 
 ---
 
-## Roadmap (idées)
+## Roadmap
 
-- Exposer des iterators C++ (éviter allocations Python list) pour gros meshes.
-- Ajouter un mode “edge-length” (w\_step = longueur) si tu passes `P`.
-- Support explicite des non-manifold dans `twin` (aujourd’hui: premier trouvé).
+- C++ iterators to avoid Python list allocations on large meshes
+- Optional edge-length step cost mode
+- More explicit non-manifold support
 
 ---
 
 ## Changelog
 
-- `v6_turn_right_successors_keep_loops`: conserve toutes les fonctions de boucle + ajoute successor **right** dans `astar_turn` (`twin(prev(twin(cur)))`) + u-turn explicite.
+### `v6_turn_right_successors_keep_loops`
+
+- Preserves all loop functions
+- Adds explicit **right successor** in `astar_turn`
+- Adds explicit U-turn state
 
