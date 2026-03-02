@@ -32,4 +32,4 @@
 ---
 # 🏗️ Pipeline
 
-- [Outils Pipeline](Pipeline-Tools)
+- [Pipeline Tools](Pipeline-Tools)
