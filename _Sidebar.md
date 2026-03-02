@@ -7,7 +7,7 @@
 
 # 🧱 Projet
 
-- [Conventions de code](Coding-Conventions)
+- [Coding Convention](Coding-Conventions)
 - [Roadmap](Roadmap)
 
 ---
