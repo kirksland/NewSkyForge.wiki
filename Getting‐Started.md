@@ -8,7 +8,7 @@ on tools and Viewer States.
 
 ---
 
-## Installation (Development Setup)
+## Installation
 
 1. Clone the SkyForge repository into your Houdini packages folder.
    On Windows, this is typically:
