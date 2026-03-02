@@ -1,4 +1,7 @@
 # SkyForge
+<p align="center">
+  <img width="350" height="350" alt="newForgewhite" src="https://github.com/user-attachments/assets/a60308ed-7f06-442b-9150-1e22c5cf6eff">
+</p>
 
 **Development Architecture for Advanced Houdini Tools**
 
