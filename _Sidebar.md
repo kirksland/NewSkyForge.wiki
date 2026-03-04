@@ -18,8 +18,8 @@
 
 ---
 
-- [Menu | panel ](menu_panel)
-
+- [Menu | technical  ](menu_panel)
+- [Menu | user ](menu_user)
 ---
 
 # 🧠 Modules
