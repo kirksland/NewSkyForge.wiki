@@ -1,6 +1,6 @@
 # SkyForge Palette HDA Documentation
 
-Their shared goal is to provide a JSON-driven custom menu that can:
+The goal is to provide a JSON-driven custom menu that can:
 
 - list and organize HDAs
 - list utility shelf tools
@@ -389,4 +389,3 @@ For SOP generator-type nodes, behavior may differ.
 - the classification hierarchy is based on the tab submenu path
 - SOP HDAs are created through `soptoolutils` with a forced viewer context
 - headers and separators allow structuring the final menu
-
