@@ -2,6 +2,8 @@
 
 This tool lets you build your own custom SkyForge menu in Houdini.
 
+<img width="1200" height="450" alt="image" src="https://github.com/user-attachments/assets/17c5f200-b28e-46f5-89b6-c394e6b4721d" />
+
 Use it to:
 
 - keep only the tools you actually use
