@@ -7,6 +7,36 @@ The goal is to provide a JSON-driven custom menu that can:
 - build a user menu through drag and drop
 - execute shelf tools
 - create HDAs directly inside Houdini
+- structure menu entries with headers, separators, and nested submenus
+
+
+## Glossary / Quick Index
+
+- `HDA`
+  - A Houdini Digital Asset node type, referenced here as `hda:<node_type_name>`.
+- `Shelf Tool`
+  - A Houdini UI tool button, referenced here as `shelf:<tool_name>`.
+- `action_id`
+  - A string token stored in the JSON menu, used by the runtime to decide what to build or execute.
+- `tab submenu path`
+  - The hierarchy path from `tool.toolMenuLocations()`, used to group entries in the editor trees.
+- `submenu markers`
+  - Flat JSON markers used to define nested menus: `submenu_start:<label>` and `submenu_end`.
+
+Quick links:
+
+- [Overview](#overview)
+- [custom_palette_hda.py](#1-custom_palette_hdapy)
+- [Configuration File](#configuration-file)
+- [Supported Action Types](#supported-action-types)
+- [Dynamic Source Configuration](#dynamic-source-configuration)
+- [Menu Column Behavior](#menu-column-behavior)
+- [Visual Structure in the Menu Column](#visual-structure-in-the-menu-column)
+- [simple_menu_hda.py](#2-simple_menu_hdapy)
+- [Menu Rendering](#menu-rendering)
+- [Building a Submenu](#building-a-submenu)
+- [Known Limitations](#known-limitations)
+- [Summary](#summary)
 
 
 ## Overview
@@ -41,16 +71,23 @@ The JSON file is stored at:
 
 - `$HOUDINI_USER_PREF_DIR/skyforge_menu_hda.json`
 
-The format is:
+The format is now:
 
 ```json
 {
   "menu": [
     "header:SkyForge",
+    "submenu_start:Modeling",
     "hda:justi::sop_forge_edge_loop::1.0",
+    "hda:justi::sop_forge_edge_flow::1.0",
+    "submenu_end",
     "separator",
     "shelf:SF_reload_python"
-  ]
+  ],
+  "sources": {
+    "shelf_names": ["skyforge_sh"],
+    "tool_menu_prefixes": ["skyforge"]
+  }
 }
 ```
 
@@ -65,6 +102,8 @@ Possible values:
 - `shelf:<tool_name>`
 - `separator`
 - `header:<text>`
+- `submenu_start:<text>`
+- `submenu_end`
 
 Examples:
 
@@ -72,6 +111,8 @@ Examples:
 - `shelf:SF_reload_python`
 - `separator`
 - `header:Modeling`
+- `submenu_start:Selection`
+- `submenu_end`
 
 
 ### How HDAs Are Detected
@@ -89,15 +130,39 @@ This keeps the `HDA` column limited to assets provided by the package.
 
 ### How Shelf Tools Are Detected
 
-Tools are collected from:
+Tools are collected from two configurable source lists:
 
-- the shelves listed in `SHELF_NAMES`
-- tools whose `toolMenuLocations()` starts with `TOOL_MENU_PREFIX`
+- `sources["shelf_names"]`
+- `sources["tool_menu_prefixes"]`
 
 By default:
 
-- `SHELF_NAMES = ("skyforge_sh",)`
-- `TOOL_MENU_PREFIX = "skyforge"`
+- `shelf_names = ["skyforge_sh"]`
+- `tool_menu_prefixes = ["skyforge"]`
+
+The script:
+
+- scans the explicit shelf tabs listed in `shelf_names`
+- scans all Houdini tools whose `toolMenuLocations()` starts with one of the configured prefixes
+
+This means the source scope is no longer hardcoded in Python constants. It is part of the saved JSON config.
+
+
+### Dynamic Source Configuration
+
+The palette includes a compact source menu (a drop-down button with a down arrow).
+
+From this menu, the user can:
+
+- add a new shelf tab source
+- add a new `toolMenuLocations()` prefix source
+
+When a source is added:
+
+- the HDA / Tools catalog is rebuilt immediately
+- the source lists are preserved in the JSON on save
+
+The active sources are also displayed in the UI in a compact status label.
 
 
 ### HDA / Tools Separation
@@ -117,6 +182,10 @@ If a tool is an HDA wrapper:
 
 - it does not appear in the `Tools` column
 - its `toolMenuLocation` is used to classify the matching HDA in the `HDA` column
+
+If a tool has no `toolMenuLocations()` but comes from an explicitly scanned shelf tab:
+
+- the shelf tab label is used as the fallback group name
 
 This avoids visual duplicates while preserving the correct categorization.
 
@@ -139,6 +208,11 @@ will be displayed as a hierarchy:
 - `modeling`
 - `loops`
 
+If no menu path exists:
+
+- the shelf tab label is used when available
+- otherwise the item falls back to `uncategorized`
+
 Each tree leaf is draggable into the `Menu` column.
 
 
@@ -152,12 +226,28 @@ It supports:
 - internal reordering
 - double-click to remove an item
 
-It can also receive:
+It can also receive extra structural markers through the `Insert` menu:
 
-- a `separator`
-- a `header:<text>`
+- `separator`
+- `header:<text>`
+- `submenu_start:<text>`
+- `submenu_end`
 
-through the dedicated buttons.
+
+### Visual Structure in the `Menu` Column
+
+The `Menu` column now includes a visual hierarchy layer so submenu structures are readable while editing.
+
+Specifically:
+
+- items inside a submenu are indented
+- regular actions inside a submenu get a prefixed `-`
+- `submenu_start` entries have a distinct visual treatment
+- `submenu_end` entries have their own closing marker style
+- `header` entries remain visually distinct and also follow submenu indentation
+- `separator` entries also reflect the current submenu depth
+
+This makes it much easier to understand which items belong to a submenu before saving.
 
 
 ### Singleton Window
@@ -183,7 +273,7 @@ It:
 
 - reads the JSON
 - builds a `QMenu`
-- displays headers / separators
+- displays headers / separators / submenus
 - executes the clicked actions
 
 
@@ -206,6 +296,8 @@ For each `menu` entry:
 
 - `separator`: adds a visual separator
 - `header:...`: adds a non-interactive section label
+- `submenu_start:...`: opens a submenu level
+- `submenu_end`: closes the current submenu level
 - `shelf:...`: adds a clickable action
 - `hda:...`: adds a clickable action
 
@@ -214,6 +306,8 @@ Headers are displayed using a custom widget, intentionally different from a norm
 - not hoverable
 - not clickable
 - visually more subtle than a standard entry
+
+Submenus are built using a menu stack internally, so nested submenus are supported.
 
 
 ### Shelf Tool Execution
@@ -312,9 +406,38 @@ It then:
 1. Open `custom_palette_hda.py`
 2. Browse the `HDA` and `Tools` trees
 3. Drag and drop items into the `Menu` column
-4. Optionally add `header` and `separator` entries
-5. Reorder the list
-6. Click `Save`
+4. Use the source menu if you want to expand the scanned shelves or tool prefixes
+5. Use the `Insert` menu if you want to add:
+   - headers
+   - separators
+   - submenu start markers
+   - submenu end markers
+6. Reorder the list
+7. Click `Save`
+
+
+### Building a Submenu
+
+To build a submenu in the `Menu` column:
+
+1. Insert `submenu_start:<label>`
+2. Place the desired actions below it
+3. Insert `submenu_end` after the grouped actions
+
+Example:
+
+```json
+{
+  "menu": [
+    "submenu_start:Modeling",
+    "hda:justi::sop_forge_edge_loop::1.0",
+    "hda:justi::sop_forge_edge_flow::1.0",
+    "submenu_end"
+  ]
+}
+```
+
+At runtime, `Modeling` becomes a real submenu in `simple_menu_hda.py`.
 
 
 ### Using the Menu
@@ -325,20 +448,21 @@ It then:
 4. Click an entry:
    - a utility tool runs
    - an HDA is created in the network
+   - a submenu expands if the entry is a submenu label
 
 
 ## Useful Configuration Points
 
 In `custom_palette_hda.py`:
 
-- `SHELF_NAMES`
-  - defines the shelves that are explicitly scanned
-
-- `TOOL_MENU_PREFIX`
-  - defines the `toolMenuLocations()` prefix used to filter tools
-
 - `DEFAULT_CFG`
-  - defines the initial JSON content
+  - defines the initial JSON content and the default `sources`
+
+- `sources["shelf_names"]`
+  - defines the shelf tabs that are explicitly scanned
+
+- `sources["tool_menu_prefixes"]`
+  - defines the `toolMenuLocations()` prefixes used to filter tools
 
 
 ## Known Limitations
@@ -381,11 +505,29 @@ Auto-connection through `soptoolutils.genericTool()` is mainly relevant for SOP 
 For SOP generator-type nodes, behavior may differ.
 
 
+### Submenu Structure Is Marker-Based
+
+Submenus are currently defined by flat markers in the JSON:
+
+- `submenu_start:<label>`
+- `submenu_end`
+
+This is simple and robust, but the editor does not yet provide an automatic "wrap selection in submenu" operation.
+
+The structure is still manual:
+
+- insert the start marker
+- place the desired items
+- insert the end marker
+
+
 ## Summary
 
 - `custom_palette_hda.py` builds a configurable user menu
 - `simple_menu_hda.py` executes that menu
 - HDAs and tools are visually separated
 - the classification hierarchy is based on the tab submenu path
+- source scopes are configurable from the UI and saved in JSON
 - SOP HDAs are created through `soptoolutils` with a forced viewer context
-- headers and separators allow structuring the final menu
+- headers, separators, and submenu markers allow structuring the final menu
+- the palette shows submenu structure visually while editing
