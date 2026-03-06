@@ -1,191 +1,141 @@
-# SkyForge Modular Viewer State API (Draft)
+# SkyForge - Architecture Overview (Viewer States)
 
-## Purpose
-Define a stable, reusable API for modular Houdini Viewer States in SkyForge.
+## Intent
+Today’s work established a reusable architecture for interactive Viewer States in SkyForge.
 
-This document formalizes the workflow currently tested with:
-- `pyd_loop_modular` (central orchestrator)
-- `AstarTurnFeature`
-- `TransversalLoopFeature`
+The goal is to avoid monolithic state files and instead separate:
+- event orchestration
+- shared runtime services
+- feature behavior
+- visual style constants
 
-The objective is to make feature development predictable, composable, and maintainable.
+This enables cleaner growth when adding tools and interaction modes.
 
-## Design Goals
-- Separate orchestration from feature logic.
-- Keep feature modules self-contained and reusable.
-- Provide shared runtime services via a context object.
-- Allow feature switching at runtime without state corruption.
-- Standardize event contracts (`on_enter`, `on_mouse_event`, etc.).
+## Architectural Layers
 
-## Core Components
+### 1) Orchestrator Layer
+**Responsibility:** route Houdini callbacks and compose features.
 
-### 1) Orchestrator State
-Single class bound to `hou.ViewerStateTemplate`.
+Typical concerns:
+- receive `onEnter/onExit/onMouseEvent/onKeyEvent/onDraw/...`
+- detect global input chords
+- call the right feature API
+- coordinate reset/commit flows
 
-Responsibilities:
-- Build and own `ViewerContext`.
-- Register features.
-- Route Houdini callbacks to active feature.
-- Handle feature switching and lifecycle transitions.
-
-Non-responsibilities:
-- Mesh/path business logic.
-- Feature-specific preview drawing behavior.
-
-### 2) ViewerContext
-Shared runtime object injected into features.
-
-Responsibilities:
-- Access node/geometry/parameters.
-- Cache mesh/intersector rebuilds.
-- Provide common conversion helpers.
-- Offer common utilities to avoid duplicated plumbing.
-
-### 3) ViewerFeature Interface
-Each feature implements the same contract.
-
-Responsibilities:
-- Own end-to-end behavior for one interaction mode.
-- Manage its own ephemeral runtime state and drawables.
-- Return event handling decisions to orchestrator.
-
-## Public Interface
-
-## `ViewerFeature` contract
-```python
-class ViewerFeature:
-    name: str = "base"
-
-    def on_enter(self, ctx, kwargs): ...
-    def on_exit(self, ctx, kwargs): ...
-
-    def on_mouse_event(self, ctx, kwargs) -> bool: ...
-    def on_selection(self, ctx, kwargs) -> bool: ...
-    def on_start_selection(self, ctx, kwargs): ...
-    def on_stop_selection(self, ctx, kwargs): ...
-    def on_draw(self, ctx, kwargs): ...
-```
-
-### Return value semantics
-- `True`: feature consumed the event.
-- `False`: event not consumed; orchestrator may continue fallback handling.
-
-## `ViewerContext` minimum API
-```python
-class ViewerContext:
-    scene_viewer
-    node
-    geometry
-    gi                  # GeometryIntersector
-    mesh                # HalfEdgeMesh
-    parm_string         # e.g. node.parm("grstr")
-
-    def set_node(self, node): ...
-    def ensure_geo(self): ...
-    def ensure_mesh(self): ...
-
-    def edge_to_hedge(self, p0: int, p1: int) -> int: ...
-    def hedges_to_group_string(self, hedges: list[int]) -> str: ...
-```
-
-## Orchestrator Contract
-
-### Feature registry
-```python
-self.features = {
-    "astar_turn": AstarTurnFeature(),
-    "transversal_loop": TransversalLoopFeature(),
-}
-self.active_feature_name = "astar_turn"
-```
-
-### Callback routing
-Each Houdini callback delegates to active feature after `ctx.ensure_mesh()` where needed.
-
-### Feature switching
-Switching must call:
-1. `old_feature.on_exit(ctx, kwargs)`
-2. mutate `active_feature_name`
-3. `new_feature.on_enter(ctx, kwargs)`
-
-This prevents preview/drawable leakage across modes.
-
-## Recommended Conventions
-
-### Naming
-- Package: `skyforge.forge_states`
-- Base: `feature_base.py`
-- Shared runtime: `context.py`
-- Feature modules: `features/<feature_name>_feature.py`
-
-### Feature purity
-- Keep feature business logic inside feature module.
-- Use `ViewerContext` for shared infra only.
-- Avoid reaching into orchestrator internals from feature code.
-
-### Drawable ownership
-- Feature that creates drawable must hide/cleanup it in `on_exit`.
-- Drawables should be namespaced per feature (unique drawable ids).
-
-### Parm writes
-- Commit writes should happen only at explicit commit points.
-- Live preview should avoid destructive parm side effects when possible.
-
-## Event Flow Pattern (Reference)
-
-### Typical 2-step interaction feature
-1. `on_selection`: initialize seed from first selected edge.
-2. `on_mouse_event(Located)`: update preview from hover target.
-3. `on_mouse_event(Start + LMB)`: commit.
-4. `on_draw`: draw current preview.
-
-### Stateless selection-driven feature
-1. `on_selection`: compute result immediately from first selected edge.
-2. optional preview update.
-3. commit result.
-
-This is the current pattern used by `TransversalLoopFeature`.
-
-## Stability Levels
-- `feature_base.ViewerFeature`: intended stable.
-- `context.ViewerContext`: stable core, extensible surface.
-- feature internals: intentionally flexible.
-
-Breaking changes to stable APIs should increment an internal API version tag.
-
-## Suggested API Version Tag
-Add in `skyforge.forge_states`:
-```python
-API_VERSION = "0.1.0"
-```
-
-Use it to gate future migrations.
-
-## Testing Strategy
-- Syntax checks for each feature module.
-- Houdini runtime smoke tests:
-  - enter/exit state
-  - switch features
-  - selection + mouse path
-  - drawables cleanly hide on switch/exit
-- Functional assertions:
-  - expected parm output (`grstr`)
-  - no stale preview after mode switch
-
-## Migration Plan to Production
-1. Keep `pyd_loop_modular` as testbed.
-2. Port existing `pyd_loop` behaviors into feature modules.
-3. Validate feature parity in Houdini.
-4. Switch production state to orchestrator architecture.
-5. Remove legacy duplicated helpers from monolithic state.
-
-## Minimal Example: New Feature Checklist
-- Create `features/my_feature.py` implementing `ViewerFeature`.
-- Add it to `features/__init__.py`.
-- Register it in orchestrator feature dict.
-- Add optional switch binding (key/menu).
-- Ensure `on_exit` hides drawables and clears transient state.
-- Document its input/commit behavior.
+The orchestrator should stay thin and avoid embedding heavy tool logic.
 
 ---
-This API draft is intended as the baseline for reusable SkyForge Viewer State development.
+
+### 2) Shared Context Layer
+**Responsibility:** provide common runtime infrastructure to all features.
+
+Provided services include:
+- node/geometry access
+- intersector setup
+- mesh rebuild/caching by topology id
+- shared conversion helpers (edge/half-edge, string formatting)
+
+This layer removes duplicated plumbing from each feature.
+
+---
+
+### 3) Feature Layer
+**Responsibility:** encapsulate one interaction behavior end-to-end.
+
+A feature can own:
+- pick/preview/commit logic
+- local session state
+- dedicated drawables
+- optional feature-specific key handling
+
+Features are composable and replaceable.  
+New behaviors are added as new feature classes, not by inflating the orchestrator.
+
+---
+
+### 4) Style Layer
+**Responsibility:** centralize visual constants.
+
+Shared constants (colors, line widths, etc.) are defined once and reused by features.
+
+Benefits:
+- consistent look across tools
+- easier visual tuning
+- no scattered hardcoded values
+
+## Core Design Principles
+
+1. **Single responsibility**
+- orchestrator routes
+- context serves infrastructure
+- features implement behaviors
+
+2. **Composition over monolith**
+- combine multiple features under one state
+- keep each feature independently maintainable
+
+3. **State isolation**
+- feature runtime data stays local to the feature
+- shared data only through context API
+
+4. **Explicit contracts**
+- features expose small public methods used by orchestrator
+- callback handling and command-style methods are clearly separated
+
+5. **Non-destructive iteration**
+- behavior can be changed at orchestration level without rewriting topology algorithms
+- core C++ algorithms remain focused on geometry/path computation
+
+## Interaction Flow Model
+
+High level flow:
+1. Orchestrator receives event.
+2. It resolves intent (global chord/state).
+3. It calls feature method(s).
+4. Feature updates drawables/params through context.
+5. Orchestrator stays stateless regarding feature internals.
+
+This pattern scales well when the number of gestures and modes grows.
+
+## Folder-Level Organization
+
+Recommended structure:
+
+- `viewerState/`
+  - orchestrator states (thin)
+- `python/skyforge/forge_states/`
+  - `context.py` (shared services)
+  - `feature_base.py` (feature contract)
+  - `features/` (feature implementations)
+  - `style.py` (visual constants)
+
+This keeps runtime interaction code close together while preserving boundaries.
+
+## Relationship with C++ Core
+
+C++ (`skyforge_core`) handles algorithmic heavy work:
+- pathfinding/topology traversal
+- low-level mesh operations
+
+Python architecture handles:
+- interaction semantics
+- mode routing
+- session behavior
+- UI drawables and parameter writes
+
+This split is intentional and should remain.
+
+## Why This Matters
+
+Without this architecture, adding one new gesture/mode tends to create:
+- callback sprawl
+- duplicated helpers
+- fragile state coupling
+
+With this architecture, adding a feature is mostly:
+1. implement a feature class
+2. expose minimal public methods
+3. wire orchestrator routing
+4. reuse context and style
+
+That is the core framework introduced today.
