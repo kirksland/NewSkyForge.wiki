@@ -14,7 +14,7 @@
 
 # 🖥️ UX
 
-- [Scene Viewer Tools](Scene-Viewer-Tools)
+- [Scene Viewer Framework](Scene-Viewer-Tools)
 - [Menu | technical  ](menu_panel)
 - [Menu | user ](menu_user)
 ---
