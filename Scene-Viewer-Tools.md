@@ -1,114 +1,191 @@
-# SkyForge - Modular Viewer State (A* Turn)
+# SkyForge Modular Viewer State API (Draft)
 
-## Why This Refactor Exists
-`pyd_loop.py` was doing too many jobs in one place:
-- edge raycast/picking
-- A* turn path logic
-- preview drawing
-- commit to parms
-- lifecycle glue (`onEnter`, `onSelection`, `onMouseEvent`, `onDraw`)
+## Purpose
+Define a stable, reusable API for modular Houdini Viewer States in SkyForge.
 
-This made the file harder to scale when adding new features.  
-The goal is to move to a **modular viewer state architecture** where each feature owns its full behavior and the central state only orchestrates callbacks.
+This document formalizes the workflow currently tested with:
+- `pyd_loop_modular` (central orchestrator)
+- `AstarTurnFeature`
+- `TransversalLoopFeature`
 
-## Intent
-Build a reusable pattern for Houdini Viewer States:
-- one central state bound to `ViewerStateTemplate`
-- many feature classes in Python modules
-- shared runtime context (geo, mesh, intersector, parms)
-- easy to add/remove/swap features without rewriting the whole state
+The objective is to make feature development predictable, composable, and maintainable.
 
-This keeps feature logic cohesive, testable, and reusable across tools.
+## Design Goals
+- Separate orchestration from feature logic.
+- Keep feature modules self-contained and reusable.
+- Provide shared runtime services via a context object.
+- Allow feature switching at runtime without state corruption.
+- Standardize event contracts (`on_enter`, `on_mouse_event`, etc.).
 
-## What Was Implemented
+## Core Components
 
-### New Central Test State
-- `SkyForge/viewerState/pyd_loop_modular.py`
+### 1) Orchestrator State
+Single class bound to `hou.ViewerStateTemplate`.
 
-This is a new state created to validate the modular pattern.  
-It delegates all behavior to an active feature class.
+Responsibilities:
+- Build and own `ViewerContext`.
+- Register features.
+- Route Houdini callbacks to active feature.
+- Handle feature switching and lifecycle transitions.
 
-### New Feature Framework (Python package)
-- `SkyForge/python/skyforge/forge_states/feature_base.py`
-- `SkyForge/python/skyforge/forge_states/context.py`
-- `SkyForge/python/skyforge/forge_states/features/astar_turn_feature.py`
-- `SkyForge/python/skyforge/forge_states/__init__.py`
-- `SkyForge/python/skyforge/forge_states/features/__init__.py`
+Non-responsibilities:
+- Mesh/path business logic.
+- Feature-specific preview drawing behavior.
 
-### Package Export Update
-- `SkyForge/python/skyforge/__init__.py`
+### 2) ViewerContext
+Shared runtime object injected into features.
 
-`forge_states` is now part of `skyforge.__all__`.
+Responsibilities:
+- Access node/geometry/parameters.
+- Cache mesh/intersector rebuilds.
+- Provide common conversion helpers.
+- Offer common utilities to avoid duplicated plumbing.
 
-## Architecture
+### 3) ViewerFeature Interface
+Each feature implements the same contract.
 
-### 1) Central State = Orchestrator
-`pyd_loop_modular.State`:
-- creates a shared `ViewerContext`
-- registers features in a dict
-- routes Houdini callbacks to active feature:
-  - `onEnter`
-  - `onExit`
-  - `onMouseEvent`
-  - `onSelection`
-  - `onStartSelection`
-  - `onStopSelection`
-  - `onDraw`
+Responsibilities:
+- Own end-to-end behavior for one interaction mode.
+- Manage its own ephemeral runtime state and drawables.
+- Return event handling decisions to orchestrator.
 
-No A* business logic lives here.
+## Public Interface
 
-### 2) ViewerContext = Shared Runtime
-`ViewerContext` centralizes:
-- node + geometry access
-- mesh rebuild cache by topology id
-- `GeometryIntersector`
-- parm access (`grstr`)
-- common mesh helpers:
-  - edge `(p0,p1) -> hedge`
-  - hedges -> Houdini edge group string
+## `ViewerFeature` contract
+```python
+class ViewerFeature:
+    name: str = "base"
 
-This removes duplicated plumbing from features.
+    def on_enter(self, ctx, kwargs): ...
+    def on_exit(self, ctx, kwargs): ...
 
-### 3) Feature Class = Full Feature Logic
-`AstarTurnFeature` owns:
-- start edge lifecycle
-- hover preview computation
-- commit behavior
-- optional initialization from `basegroup`
-- drawing its preview drawable
+    def on_mouse_event(self, ctx, kwargs) -> bool: ...
+    def on_selection(self, ctx, kwargs) -> bool: ...
+    def on_start_selection(self, ctx, kwargs): ...
+    def on_stop_selection(self, ctx, kwargs): ...
+    def on_draw(self, ctx, kwargs): ...
+```
 
-This is the unit you can reuse or replace.
+### Return value semantics
+- `True`: feature consumed the event.
+- `False`: event not consumed; orchestrator may continue fallback handling.
 
-## Current User Flow in Modular Test State
-1. Select or click an edge to set start.
-2. Hover another edge to preview A* turn path (yellow drawable).
-3. Click to commit result to `grstr`.
-4. State resets to await a new start.
+## `ViewerContext` minimum API
+```python
+class ViewerContext:
+    scene_viewer
+    node
+    geometry
+    gi                  # GeometryIntersector
+    mesh                # HalfEdgeMesh
+    parm_string         # e.g. node.parm("grstr")
 
-## Why This Is Better
-- **Single responsibility**: orchestration vs feature logic is separated.
-- **Scalability**: add new features without bloating a single file.
-- **Reusability**: feature modules can be reused in other viewer states.
-- **Maintainability**: easier debugging and targeted refactors.
-- **Safer iteration**: new experimental behavior can live in a dedicated feature file.
+    def set_node(self, node): ...
+    def ensure_geo(self): ...
+    def ensure_mesh(self): ...
 
-## Technical Notes
-- This is a new test state; existing `pyd_loop.py` remains available.
-- Python syntax was validated after creation.
-- C++ core improvements to `astar_turn` were done separately:
-  - support for goal orientation check (`goal` and `goal twin`)
-  - updated build id in `skyforge_core.cpp`
+    def edge_to_hedge(self, p0: int, p1: int) -> int: ...
+    def hedges_to_group_string(self, hedges: list[int]) -> str: ...
+```
 
-## Recommended Next Steps
-1. Bind `pyd_loop_modular` in a test HDA and validate UX in Houdini.
-2. Extract more reusable helpers from `AstarTurnFeature` into focused modules if needed.
-3. Add more features using the same `ViewerFeature` interface.
-4. Once stable, migrate production `pyd_loop.py` to the modular framework.
+## Orchestrator Contract
 
-## Summary
-This change establishes a clear foundation for **modular, reusable Viewer State development** in SkyForge:
-- central callback router
-- shared context
-- independent feature classes
+### Feature registry
+```python
+self.features = {
+    "astar_turn": AstarTurnFeature(),
+    "transversal_loop": TransversalLoopFeature(),
+}
+self.active_feature_name = "astar_turn"
+```
 
-It is designed to keep future feature growth clean instead of monolithic.
+### Callback routing
+Each Houdini callback delegates to active feature after `ctx.ensure_mesh()` where needed.
+
+### Feature switching
+Switching must call:
+1. `old_feature.on_exit(ctx, kwargs)`
+2. mutate `active_feature_name`
+3. `new_feature.on_enter(ctx, kwargs)`
+
+This prevents preview/drawable leakage across modes.
+
+## Recommended Conventions
+
+### Naming
+- Package: `skyforge.forge_states`
+- Base: `feature_base.py`
+- Shared runtime: `context.py`
+- Feature modules: `features/<feature_name>_feature.py`
+
+### Feature purity
+- Keep feature business logic inside feature module.
+- Use `ViewerContext` for shared infra only.
+- Avoid reaching into orchestrator internals from feature code.
+
+### Drawable ownership
+- Feature that creates drawable must hide/cleanup it in `on_exit`.
+- Drawables should be namespaced per feature (unique drawable ids).
+
+### Parm writes
+- Commit writes should happen only at explicit commit points.
+- Live preview should avoid destructive parm side effects when possible.
+
+## Event Flow Pattern (Reference)
+
+### Typical 2-step interaction feature
+1. `on_selection`: initialize seed from first selected edge.
+2. `on_mouse_event(Located)`: update preview from hover target.
+3. `on_mouse_event(Start + LMB)`: commit.
+4. `on_draw`: draw current preview.
+
+### Stateless selection-driven feature
+1. `on_selection`: compute result immediately from first selected edge.
+2. optional preview update.
+3. commit result.
+
+This is the current pattern used by `TransversalLoopFeature`.
+
+## Stability Levels
+- `feature_base.ViewerFeature`: intended stable.
+- `context.ViewerContext`: stable core, extensible surface.
+- feature internals: intentionally flexible.
+
+Breaking changes to stable APIs should increment an internal API version tag.
+
+## Suggested API Version Tag
+Add in `skyforge.forge_states`:
+```python
+API_VERSION = "0.1.0"
+```
+
+Use it to gate future migrations.
+
+## Testing Strategy
+- Syntax checks for each feature module.
+- Houdini runtime smoke tests:
+  - enter/exit state
+  - switch features
+  - selection + mouse path
+  - drawables cleanly hide on switch/exit
+- Functional assertions:
+  - expected parm output (`grstr`)
+  - no stale preview after mode switch
+
+## Migration Plan to Production
+1. Keep `pyd_loop_modular` as testbed.
+2. Port existing `pyd_loop` behaviors into feature modules.
+3. Validate feature parity in Houdini.
+4. Switch production state to orchestrator architecture.
+5. Remove legacy duplicated helpers from monolithic state.
+
+## Minimal Example: New Feature Checklist
+- Create `features/my_feature.py` implementing `ViewerFeature`.
+- Add it to `features/__init__.py`.
+- Register it in orchestrator feature dict.
+- Add optional switch binding (key/menu).
+- Ensure `on_exit` hides drawables and clears transient state.
+- Document its input/commit behavior.
+
+---
+This API draft is intended as the baseline for reusable SkyForge Viewer State development.
