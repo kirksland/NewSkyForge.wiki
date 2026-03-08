@@ -1,141 +1,162 @@
-# SkyForge - Architecture Overview (Viewer States)
+# Modular Viewer State API (SkyForge)
 
-## Intent
-Today’s work established a reusable architecture for interactive Viewer States in SkyForge.
+## Objectif
+Cette API unifie:
+- le **runtime context** partagé entre states (`ToolContext`)
+- le **rendu preview** partagé (`PreviewService` + `PreviewFeature`)
+- le **contrat de communication** entre features (services + hit data standardisé)
 
-The goal is to avoid monolithic state files and instead separate:
-- event orchestration
-- shared runtime services
-- feature behavior
-- visual style constants
-
-This enables cleaner growth when adding tools and interaction modes.
-
-## Architectural Layers
-
-### 1) Orchestrator Layer
-**Responsibility:** route Houdini callbacks and compose features.
-
-Typical concerns:
-- receive `onEnter/onExit/onMouseEvent/onKeyEvent/onDraw/...`
-- detect global input chords
-- call the right feature API
-- coordinate reset/commit flows
-
-The orchestrator should stay thin and avoid embedding heavy tool logic.
+Scope actuel: `pyd_loop_modular` et `auto_axis_modular`.
 
 ---
 
-### 2) Shared Context Layer
-**Responsibility:** provide common runtime infrastructure to all features.
+## 1) `ToolContext`
+Fichier: `SkyForge/python/skyforge/forge_states/tool_context.py`
 
-Provided services include:
-- node/geometry access
-- intersector setup
-- mesh rebuild/caching by topology id
-- shared conversion helpers (edge/half-edge, string formatting)
+### Rôle
+Contexte runtime unique pour:
+- mesh half-edge + ray picking
+- geo éditable (stash session)
+- helpers group-string (`grstr`, `basegroup`)
+- état commun des outils (mode/select/tool/radius)
 
-This layer removes duplicated plumbing from each feature.
+### API principale
+- `set_node(node)`
+- `ensure_geo()`
+- `ensure_mesh(geo=None)`
+- `hit_edge(ui_event) -> (p0, p1, he) | None`
+- `hit_info(ui_event, geo=None) -> dict`
+- `edge_to_hedge(p0, p1) -> int`
+- `hedges_to_group_string(hedges) -> str`
+- `hedges_from_group_string(group_str) -> list[int]`
+- `first_edge_from_group_string(group_str) -> (p0, p1)`
+- `set_basegroup_from_points(p0, p1)`
+- `append_edge_to_grstr(p0, p1)`
+- `clear_group_parms(parm_names=("grstr","basegroup"))`
+- `ensure_edit_geo(...)`
+- `sync_edit_geo(force=False, allow_sync=True)`
+- `push_edit_geo()`
+
+### Contrat `hit_info`
+`hit_info()` retourne:
+- `edge`: tuple `(p0, p1)` ou `None`
+- `hedge`: `int` ou `-1`
+- `point`: `int` ou `-1`
+- `prim`: `int` ou `-1`
+- `hitpos`: `hou.Vector3` ou `None`
 
 ---
 
-### 3) Feature Layer
-**Responsibility:** encapsulate one interaction behavior end-to-end.
+## 2) `PreviewService`
+Fichier: `SkyForge/python/skyforge/forge_states/preview_service.py`
 
-A feature can own:
-- pick/preview/commit logic
-- local session state
-- dedicated drawables
-- optional feature-specific key handling
+### Rôle
+Bus de rendu avec **channels nommés** (`line`, `point`, `face`).
+Les features écrivent dans des channels, puis un draw central fait `draw_all()`.
 
-Features are composable and replaceable.  
-New behaviors are added as new feature classes, not by inflating the orchestrator.
+### API principale
+- `ensure_line_channel(name, color, line_width=2.0)`
+- `ensure_point_channel(name, color, radius=5.0, style=...)`
+- `ensure_face_channel(name, color, style=...)`
+- `set_line_segment_world(name, p0, p1)`
+- `set_line_from_hedges(name, geo_src, mesh, hedges, segments=False)`
+- `set_points(name, geo_src, indices)`
+- `set_faces(name, geo_src, indices)`
+- `set_point_channel_params(name, radius=None, color=None, style=None)`
+- `hide(name)`
+- `hide_all()`
+- `draw_all(handle)`
 
 ---
 
-### 4) Style Layer
-**Responsibility:** centralize visual constants.
+## 3) `PreviewFeature`
+Fichier: `SkyForge/python/skyforge/forge_states/features/preview_feature.py`
 
-Shared constants (colors, line widths, etc.) are defined once and reused by features.
+### Rôle
+Feature commune de preview:
+- crée/récupère `PreviewService`
+- gère optionnellement le hover générique (`point/edge/face`)
+- dessine tous les channels (`on_draw`)
 
-Benefits:
-- consistent look across tools
-- easier visual tuning
-- no scattered hardcoded values
+### Construction
+```python
+PreviewFeature(prefix="auto_axis_mod", enable_hover=True)
+PreviewFeature(prefix="pyd_loop_modular", enable_hover=False)
+```
 
-## Core Design Principles
+### API publique
+- `on_enter(ctx, kwargs)`
+- `on_exit(ctx, kwargs)`
+- `on_mouse_event(ctx, kwargs)` (si hover activé)
+- `on_draw(ctx, kwargs)` (toujours)
+- `refresh_geometry(ctx)`
+- `apply_point_radius(ctx)`
 
-1. **Single responsibility**
-- orchestrator routes
-- context serves infrastructure
-- features implement behaviors
+---
 
-2. **Composition over monolith**
-- combine multiple features under one state
-- keep each feature independently maintainable
+## 4) Contrat de communication entre features
 
-3. **State isolation**
-- feature runtime data stays local to the feature
-- shared data only through context API
+## Services partagés dans `ctx`
+- `ctx.set_service("preview", PreviewService(...))` ou via `PreviewFeature.on_enter`
+- `ctx.set_service("hit", ctx.hit_info(ui_event, geo=...))`
 
-4. **Explicit contracts**
-- features expose small public methods used by orchestrator
-- callback handling and command-style methods are clearly separated
+### Pattern recommandé
+1. State calcule `hit` à chaque `onMouseEvent`:
+```python
+hit = ctx.hit_info(ui_event, geo=ctx.edit_geo or ctx.geometry)
+ctx.set_service("hit", hit)
+```
+2. Features lisent `hit` et écrivent dans leurs channels preview.
+3. Une seule feature (`PreviewFeature`) fait le draw global.
 
-5. **Non-destructive iteration**
-- behavior can be changed at orchestration level without rewriting topology algorithms
-- core C++ algorithms remain focused on geometry/path computation
+---
 
-## Interaction Flow Model
+## 5) Channels actuels
 
-High level flow:
-1. Orchestrator receives event.
-2. It resolves intent (global chord/state).
-3. It calls feature method(s).
-4. Feature updates drawables/params through context.
-5. Orchestrator stays stateless regarding feature internals.
+### Auto Axis
+- Hover:
+  - `hover_edge`
+  - `hover_point`
+  - `hover_face`
+  - `point_rest`
+- Move:
+  - `move_guide`
 
-This pattern scales well when the number of gestures and modes grows.
+### pyd_loop_modular
+- A*:
+  - `astar_preview` (jaune)
+  - `astar_committed` (orange)
+- Loop:
+  - `loop_preview` (jaune)
+  - `loop_committed` (orange)
 
-## Folder-Level Organization
+---
 
-Recommended structure:
+## 6) Intégration state (résumé)
 
-- `viewerState/`
-  - orchestrator states (thin)
-- `python/skyforge/forge_states/`
-  - `context.py` (shared services)
-  - `feature_base.py` (feature contract)
-  - `features/` (feature implementations)
-  - `style.py` (visual constants)
+### `auto_axis_modular_state`
+- utilise `ToolContext`
+- utilise `PreviewFeature(enable_hover=True)`
+- fournit `hit` via `ToolContext.hit_info(...)`
+- `MoveFeature` écrit le guide dans preview channels
 
-This keeps runtime interaction code close together while preserving boundaries.
+### `pyd_loop_modular`
+- utilise `ToolContext`
+- utilise `PreviewFeature(enable_hover=False)`
+- `AstarTurnFeature` et `TransversalLoopFeature` écrivent dans preview channels
 
-## Relationship with C++ Core
+---
 
-C++ (`skyforge_core`) handles algorithmic heavy work:
-- pathfinding/topology traversal
-- low-level mesh operations
+## 7) Règles d’implémentation (pour futures features)
+- Ne pas créer de drawables locaux si possible.
+- Déclarer des channels via `PreviewService`.
+- Lire les données de pick depuis `ctx.services["hit"]`.
+- Utiliser `ToolContext` pour toutes conversions hedge/group-string.
+- Garder le state orchestrateur léger: routing events + sync context.
 
-Python architecture handles:
-- interaction semantics
-- mode routing
-- session behavior
-- UI drawables and parameter writes
+---
 
-This split is intentional and should remain.
-
-## Why This Matters
-
-Without this architecture, adding one new gesture/mode tends to create:
-- callback sprawl
-- duplicated helpers
-- fragile state coupling
-
-With this architecture, adding a feature is mostly:
-1. implement a feature class
-2. expose minimal public methods
-3. wire orchestrator routing
-4. reuse context and style
-
-That is the core framework introduced today.
+## 8) Migration restante recommandée
+- Renommer `AutoAxisMoveFeature` -> `MoveFeature` (classe) pour cohérence API.
+- Optionnel: retirer les fallbacks legacy drawables dans A*/Loop une fois validé en prod.
+- Optionnel: formaliser un fichier constants pour les noms de channels.
