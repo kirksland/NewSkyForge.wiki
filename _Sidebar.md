@@ -3,14 +3,13 @@
 - [Home](Home)
 - [Getting Started](Getting‐Started)
 
----
 
 # 🖥️ UX
 
 - [Scene Viewer Framework](Scene-Viewer-Tools)
 - [Menu | technical  ](menu_panel)
 - [Menu | user ](menu_user)
----
+
 
 # 🧠 Modules
 
@@ -22,12 +21,10 @@
 - [dev](dev)
 - [constant](Constant)
 - [skyforge_core_pyd](skyforge_core_pyd)
----
+
 # 🏗️ Pipeline
 
 - [Pipeline Tools](Pipeline-Tools)
-
----
 
 # 🧱 Projet
 
