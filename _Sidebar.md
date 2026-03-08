@@ -5,13 +5,6 @@
 
 ---
 
-# 🧱 Projet
-
-- [Coding Convention](Coding-Conventions)
-- [Roadmap](Roadmap)
-
----
-
 # 🖥️ UX
 
 - [Scene Viewer Framework](Scene-Viewer-Tools)
@@ -33,3 +26,10 @@
 # 🏗️ Pipeline
 
 - [Pipeline Tools](Pipeline-Tools)
+
+---
+
+# 🧱 Projet
+
+- [Coding Convention](Coding-Conventions)
+- [Roadmap](Roadmap)
