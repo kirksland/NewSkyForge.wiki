@@ -1,4 +1,4 @@
-Pipeline Viewer States
+## Pipeline Viewer States
 
 Overview
 This pipeline defines a predictable architecture for Houdini viewer states.
@@ -7,13 +7,13 @@ Its goals are:
 - modular, composable interactions
 - minimal duplication across states
 
-Architecture
+## Architecture
 The system is organized in three layers:
 1. Orchestration (state)
 2. Runtime (context)
 3. Actions (modules)
 
-Orchestration (State)
+## Orchestration (State)
 The state is responsible for:
 - creating and owning the runtime context
 - initializing editable geometry
@@ -21,7 +21,7 @@ The state is responsible for:
 - delegating to action modules
 - managing lifecycle (enter / draw / events / exit)
 
-Runtime (Context)
+## Runtime (Context)
 The context provides shared runtime data:
 - scene viewer, node, and editable geometry
 - shared services for cross‑module data exchange
@@ -31,7 +31,7 @@ Actions (Modules)
 Action modules implement isolated behavior (hover, draw, move, commit, preview).
 They are assembled by the state and executed in a defined order.
 
-Execution Flow
+## Execution Flow
 1. Setup (onEnter)
    - create context
    - create/editable geometry
@@ -50,10 +50,17 @@ Ordering is critical:
 - geometry sync must not interrupt a drag
 The state guarantees this order.
 
-Optional Dispatcher
+## Optional Dispatcher
 A dispatcher can be used to reduce boilerplate by routing events to modules.
 It does not replace orchestration; the state still controls ordering.
 
-HUD Guidance
+## HUD Guidance
 The pipeline supports modular HUD fragments.
 Modules can expose small HUD fragments; states assemble them into a single HUD.
+
+Recommended Workflow (New State)
+1. Create context and editable geometry.
+2. Attach a hover/selection module (base interaction state).
+3. Attach action modules that consume that state.
+4. Ensure correct ordering in onMouseEvent.
+5. Provide minimal HUD guidance (mode + keys).
