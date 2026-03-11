@@ -1,9 +1,3 @@
-Pipeline Viewer States (hover-gadget)
-
-Objectif
-Ecrire clairement comment le pipeline fonctionne en termes de workflow, roles, et ordre des actions.
-Pas un guide de fonctions, mais une vision "qui fait quoi".
-
 Vue d'ensemble
 Le pipeline est construit autour de 5 pieces :
 1. State (orchestrateur)
