@@ -1,162 +1,125 @@
-# Modular Viewer State API (SkyForge)
+# Devnote - 2026-03-11
+
+## Sujet
+API pipeline features (hover + A* + transversal loop) apres migration draw par channels.
 
 ## Objectif
-Cette API unifie:
-- le **runtime context** partagé entre states (`ToolContext`)
-- le **rendu preview** partagé (`PreviewService` + `PreviewFeature`)
-- le **contrat de communication** entre features (services + hit data standardisé)
+Documenter le contrat d'integration actuel pour:
+- `HoverGadgetFeature`
+- `AstarTurnFeature`
+- `TransversalLoopFeature`
 
-Scope actuel: `pyd_loop_modular` et `auto_axis_modular`.
+Et clarifier le point important: draw cible par channels (plus de `draw_all` implicite dans ces features).
 
----
+## Architecture rapide
+1. `HoverGadgetFeature` gere hover/pick gadget et renvoie un payload normalise.
+2. `AstarTurnFeature` et `TransversalLoopFeature` utilisent un `PreviewService` partage.
+3. Chaque feature dessine uniquement ses channels via `preview.draw_channels(...)`.
 
-## 1) `ToolContext`
-Fichier: `SkyForge/python/skyforge/forge_states/tool_context.py`
+## PreviewService (nouveau contrat draw)
+Fichier: `python/skyforge/forge_states/preview_service.py`
 
-### Rôle
-Contexte runtime unique pour:
-- mesh half-edge + ray picking
-- geo éditable (stash session)
-- helpers group-string (`grstr`, `basegroup`)
-- état commun des outils (mode/select/tool/radius)
+Methodes utiles:
+- `draw_channel(handle, name)`
+- `draw_channels(handle, names)`
+- `draw_all(handle)` (debug/global uniquement)
 
-### API principale
-- `set_node(node)`
-- `ensure_geo()`
-- `ensure_mesh(geo=None)`
-- `hit_edge(ui_event) -> (p0, p1, he) | None`
-- `hit_info(ui_event, geo=None) -> dict`
-- `edge_to_hedge(p0, p1) -> int`
-- `hedges_to_group_string(hedges) -> str`
-- `hedges_from_group_string(group_str) -> list[int]`
-- `first_edge_from_group_string(group_str) -> (p0, p1)`
-- `set_basegroup_from_points(p0, p1)`
-- `append_edge_to_grstr(p0, p1)`
-- `clear_group_parms(parm_names=("grstr","basegroup"))`
-- `ensure_edit_geo(...)`
-- `sync_edit_geo(force=False, allow_sync=True)`
-- `push_edit_geo()`
+Regle:
+- Dans les features metier, preferer `draw_channels` avec les channels possedes par la feature.
 
-### Contrat `hit_info`
-`hit_info()` retourne:
-- `edge`: tuple `(p0, p1)` ou `None`
-- `hedge`: `int` ou `-1`
-- `point`: `int` ou `-1`
-- `prim`: `int` ou `-1`
-- `hitpos`: `hou.Vector3` ou `None`
+## HoverGadgetFeature API
+Fichier: `python/skyforge/forge_states/features/hover_gadget_feature.py`
 
----
+### Setup
+- `HoverGadgetFeature.bind_template(template)`
+- `attach(host, ctx, kwargs, geometry=None, mode=None)`
 
-## 2) `PreviewService`
-Fichier: `SkyForge/python/skyforge/forge_states/preview_service.py`
+### Runtime
+- `tick(ctx, kwargs) -> (hover_payload, click_payload)`
+- `draw(ctx, kwargs)`
+- `detach(ctx, kwargs)`
 
-### Rôle
-Bus de rendu avec **channels nommés** (`line`, `point`, `face`).
-Les features écrivent dans des channels, puis un draw central fait `draw_all()`.
+### Etat / utilitaires
+- `set_mode(mode)`
+- `set_geometry(geo)`
+- `get_hover()`
+- `consume_click()`
+- `clear()`
 
-### API principale
-- `ensure_line_channel(name, color, line_width=2.0)`
-- `ensure_point_channel(name, color, radius=5.0, style=...)`
-- `ensure_face_channel(name, color, style=...)`
-- `set_line_segment_world(name, p0, p1)`
-- `set_line_from_hedges(name, geo_src, mesh, hedges, segments=False)`
-- `set_points(name, geo_src, indices)`
-- `set_faces(name, geo_src, indices)`
-- `set_point_channel_params(name, radius=None, color=None, style=None)`
-- `hide(name)`
-- `hide_all()`
-- `draw_all(handle)`
-
----
-
-## 3) `PreviewFeature`
-Fichier: `SkyForge/python/skyforge/forge_states/features/preview_feature.py`
-
-### Rôle
-Feature commune de preview:
-- crée/récupère `PreviewService`
-- gère optionnellement le hover générique (`point/edge/face`)
-- dessine tous les channels (`on_draw`)
-
-### Construction
+### Payload hover
 ```python
-PreviewFeature(prefix="auto_axis_mod", enable_hover=True)
-PreviewFeature(prefix="pyd_loop_modular", enable_hover=False)
+{
+  "gadget": str | None,
+  "c1": int,
+  "c2": int,
+  "visible": bool,
+  "point": int,
+  "edge": (int, int) | None,
+  "prim": int,
+}
 ```
 
-### API publique
+## AstarTurnFeature API
+Fichier: `python/skyforge/forge_states/features/astar_turn_feature.py`
+
+Channels possedes:
+- `CH_ASTAR_PREVIEW`
+- `CH_ASTAR_COMMITTED`
+
+Methodes d'orchestration:
 - `on_enter(ctx, kwargs)`
+- `on_draw(ctx, kwargs)` -> draw seulement ses channels
 - `on_exit(ctx, kwargs)`
-- `on_mouse_event(ctx, kwargs)` (si hover activé)
-- `on_draw(ctx, kwargs)` (toujours)
-- `refresh_geometry(ctx)`
-- `apply_point_radius(ctx)`
+- `preview_from_base_to_he(ctx, end_he)`
+- `commit_from_base_to_he(ctx, end_he)`
+- `clear_preview(ctx)`
+- `reset_all(ctx)`
+- `set_output_mode(mode)`
 
----
+## TransversalLoopFeature API
+Fichier: `python/skyforge/forge_states/features/transversal_loop_feature.py`
 
-## 4) Contrat de communication entre features
+Channels possedes:
+- `CH_LOOP_PREVIEW`
+- `CH_LOOP_COMMITTED`
 
-## Services partagés dans `ctx`
-- `ctx.set_service("preview", PreviewService(...))` ou via `PreviewFeature.on_enter`
-- `ctx.set_service("hit", ctx.hit_info(ui_event, geo=...))`
+Methodes d'orchestration (pipeline moderne):
+- `on_enter(ctx, kwargs)`
+- `on_draw(ctx, kwargs)` -> draw seulement ses channels
+- `on_exit(ctx, kwargs)`
+- `preview_loop_from_he(ctx, he)`
+- `commit_loop_from_he(ctx, he)`
+- `preview_from_hover(ctx, hover)`
+- `commit_from_hover(ctx, hover)`
+- `clear_preview(ctx)`
+- `reset_all(ctx)`
+- `set_output_mode(mode)`
 
-### Pattern recommandé
-1. State calcule `hit` à chaque `onMouseEvent`:
+Note:
+- La methode `on_mouse_event` legacy existe encore pour compat, mais le pipeline recommande passe par `HoverGadgetFeature` + appels explicites `*_from_he` / `*_from_hover`.
+
+## Integration type dans un state
 ```python
-hit = ctx.hit_info(ui_event, geo=ctx.edit_geo or ctx.geometry)
-ctx.set_service("hit", hit)
+self.hover_feature.attach(host=self, ctx=self.ctx, kwargs=kwargs, geometry=self.ctx.geometry, mode="line")
+self.astar_feature.on_enter(self.ctx, kwargs)
+self.loop_feature.on_enter(self.ctx, kwargs)
+
+hover, click = self.hover_feature.tick(self.ctx, kwargs)
+# convert hover -> he puis appeler A* / loop selon tool mode
+
+self.hover_feature.draw(self.ctx, kwargs)
+self.astar_feature.on_draw(self.ctx, kwargs)
+self.loop_feature.on_draw(self.ctx, kwargs)
 ```
-2. Features lisent `hit` et écrivent dans leurs channels preview.
-3. Une seule feature (`PreviewFeature`) fait le draw global.
 
----
+## Point d'attention
+- Si le state n'appelle pas `feature.on_draw(...)`, les channels de cette feature ne sont pas visibles.
+- Avantage: plus de double draw global involontaire entre features partageant le meme `PreviewService`.
 
-## 5) Channels actuels
-
-### Auto Axis
-- Hover:
-  - `hover_edge`
-  - `hover_point`
-  - `hover_face`
-  - `point_rest`
-- Move:
-  - `move_guide`
-
-### pyd_loop_modular
-- A*:
-  - `astar_preview` (jaune)
-  - `astar_committed` (orange)
-- Loop:
-  - `loop_preview` (jaune)
-  - `loop_committed` (orange)
-
----
-
-## 6) Intégration state (résumé)
-
-### `auto_axis_modular_state`
-- utilise `ToolContext`
-- utilise `PreviewFeature(enable_hover=True)`
-- fournit `hit` via `ToolContext.hit_info(...)`
-- `MoveFeature` écrit le guide dans preview channels
-
-### `pyd_loop_modular`
-- utilise `ToolContext`
-- utilise `PreviewFeature(enable_hover=False)`
-- `AstarTurnFeature` et `TransversalLoopFeature` écrivent dans preview channels
-
----
-
-## 7) Règles d’implémentation (pour futures features)
-- Ne pas créer de drawables locaux si possible.
-- Déclarer des channels via `PreviewService`.
-- Lire les données de pick depuis `ctx.services["hit"]`.
-- Utiliser `ToolContext` pour toutes conversions hedge/group-string.
-- Garder le state orchestrateur léger: routing events + sync context.
-
----
-
-## 8) Migration restante recommandée
-- Renommer `AutoAxisMoveFeature` -> `MoveFeature` (classe) pour cohérence API.
-- Optionnel: retirer les fallbacks legacy drawables dans A*/Loop une fois validé en prod.
-- Optionnel: formaliser un fichier constants pour les noms de channels.
+## Fichiers concernes
+- `python/skyforge/forge_states/preview_service.py`
+- `python/skyforge/forge_states/features/hover_gadget_feature.py`
+- `python/skyforge/forge_states/features/astar_turn_feature.py`
+- `python/skyforge/forge_states/features/transversal_loop_feature.py`
+- `viewerState/astar_hover_blend_test_state.py`
+- `viewerState/pyd_loop_modular.py`
