@@ -1,4 +1,3 @@
-# SkyForge
 <p align="center">
   <img width="350" height="350" alt="newForgewhite" src="https://github.com/user-attachments/assets/a60308ed-7f06-442b-9150-1e22c5cf6eff">
 </p>
@@ -7,123 +6,72 @@
 
 SkyForge is a structured development framework built on top of **SideFX Houdini**, designed to support the creation of complex, interactive, and technically robust tools.
 
-It is not a replacement for Houdini’s native toolset.  
-Houdini already provides a complete and powerful environment.
 
-SkyForge exists to address a different problem:
+> How do you design advanced, user-friendly, technically controlled tools inside Houdini without fighting architectural limitations And monolitic script?
 
-> How do you design advanced, user-friendly, technically controlled tools inside Houdini without fighting architectural limitations?
+# Pipeline Viewer States
 
----
+## Overview
+This pipeline defines a predictable architecture for Houdini viewer states.
+Its goals are:
+- clear execution order
+- modular, composable interactions
+- minimal duplication across states
 
-## Why This Architecture Exists
+## Architecture
+The system is organized in three layers:
+1. Orchestration (state)
+2. Runtime (context)
+3. Actions (modules)
 
-When developing advanced modeling or topology-driven tools in Houdini, several structural challenges appear:
+## Orchestration (State)
+The state is responsible for:
+- creating and owning the runtime context
+- initializing editable geometry
+- enforcing execution order
+- delegating to action modules
+- managing lifecycle (enter / draw / events / exit)
 
-- Some viewport UX behaviors are not exposed through Python.
-- Certain internal selection and traversal mechanisms are not accessible.
-- SOP networks are extremely powerful, but complex interactive tools quickly become difficult to maintain.
-- Mixing interaction logic, geometry processing, and state management leads to fragile systems.
+## Runtime (Context)
+The context provides shared runtime data:
+- scene viewer, node, and editable geometry
+- shared services for cross‑module data exchange
+It is the single source of truth for the current session.
 
-SkyForge was created to impose structure where ad-hoc scripting becomes limiting.
+Actions (Modules)
+Action modules implement isolated behavior (hover, draw, move, commit, preview).
+They are assembled by the state and executed in a defined order.
 
-The goal is not to replace Houdini.
+## Execution Flow
+1. Setup (onEnter)
+   - create context
+   - create/editable geometry
+   - initialize actions
+2. Interaction (onMouseEvent / onKeyEvent)
+   - compute base interaction state (hover/selection)
+   - consume that state in action modules
+3. Render (onDraw)
+   - draw visual feedback and previews
+4. Cleanup (onExit)
+   - detach and clear runtime state
 
-The goal is to build **a clear, layered development architecture on top of it.**
+Ordering Rules
+Ordering is critical:
+- a module that consumes hover must run after hover is produced
+- geometry sync must not interrupt a drag
+The state guarantees this order.
 
----
+## Optional Dispatcher
+A dispatcher can be used to reduce boilerplate by routing events to modules.
+It does not replace orchestration; the state still controls ordering.
 
-## Architectural Philosophy
+## HUD Guidance
+The pipeline supports modular HUD fragments.
+Modules can expose small HUD fragments; states assemble them into a single HUD.
 
-SkyForge enforces strict separation of concerns through distinct layers.
-
-### 1 — Interaction Layer
-Python Viewer States are responsible only for:
-
-- Input handling
-- Gesture logic
-- Viewport feedback
-- Tool state management
-
-This layer does not perform heavy geometry logic.
-It orchestrates behavior.
-
----
-
-### 2 — Core Logic Layer
-A dedicated Python / C++ module handles:
-
-- Deterministic topology logic
-- Reusable data structures
-- Explicit traversal systems
-- Algorithmic building blocks
-- Operations independent from UI
-
-This layer is interaction-agnostic.
-It defines rules, not interface.
-
----
-
-### 3 — Execution Layer (SOP / HDK)
-Geometry mutation and processing are handled through:
-
-- Modular SOP blocks
-- Custom HDK nodes when required
-- Controlled caching strategies
-- Explicit data flow between operations
-
-This layer executes.  
-It does not decide.
-
----
-
-## Design Intent
-
-SkyForge aims to make advanced tool development:
-
-- Modular
-- Predictable
-- Testable
-- Maintainable
-- Extensible
-
-It provides:
-
-- A reusable core module
-- A consistent interaction architecture
-- A structured way to build HDAs
-- A disciplined development methodology
-
-The modeling and retopology tools built on top of this architecture are applications of the framework — not its definition.
-
----
-
-## Scope
-
-SkyForge is:
-
-- A development architecture
-- A technical R&D framework
-- A structured environment for building interactive tools
-- A long-term experimentation platform
-
-It is not:
-
-- A replacement for native Houdini workflows
-- A monolithic production pipeline
-- A feature-driven tool pack
-
-It is a foundation for controlled, high-level tool engineering inside Houdini.
-
----
-
-## Current Phase
-
-Architecture stabilization and refinement:
-
-- Core module consolidation
-- Viewer State framework consistency
-- Modular SOP execution patterns
-- Internal documentation and structural validation
-
-High-level tools will continue to evolve on top of this base.
+Recommended Workflow (New State)
+1. Create context and editable geometry.
+2. Attach a hover/selection module (base interaction state).
+3. Attach action modules that consume that state.
+4. Ensure correct ordering in onMouseEvent.
+5. Provide minimal HUD guidance (mode + keys).
