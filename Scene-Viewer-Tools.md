@@ -48,5 +48,3 @@ Points de friction possibles
 - Synchronisation de geo faite trop tot ou trop tard = drag casse ou data perdue.
 - Absence de feedback utilisateur = pipeline difficile a comprendre.
 
-Ce document reste volontairement conceptuel.
-Les details des briques et leurs roles sont traites ailleurs.
