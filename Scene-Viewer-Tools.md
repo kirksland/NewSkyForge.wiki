@@ -1,81 +1,96 @@
-Architecture globale du pipeline viewer states
+Pipeline Viewer States: Architecture et mise en place (guide debutant)
 
-Vision generale
-Le pipeline est pense comme une chaine d'execution claire et previsible, ou chaque piece a un role unique.
-L'objectif est de garder un systeme modulaire, mais stable, avec un ordre d'execution explicite.
+Pourquoi ce pipeline existe
+L'objectif est simple: rendre les viewer states predictibles, modulaires et faciles a faire evoluer.
+On veut eviter les etats "magiques" ou tout est melange.
+Le pipeline impose une structure claire pour:
+- comprendre ce qui se passe
+- ajouter une nouvelle interaction sans casser le reste
+- garder une execution stable
 
-Pieces de l'architecture
-State (orchestrateur)
-- C'est la couche qui connait le contexte Houdini.
-- Elle assemble les briques et garde le controle de l'ordre.
-- Elle decide quand la geo editable est creee, quand elle est synchronisee, et quand elle est poussee.
+Le modele mental
+Imagine un atelier:
+1. Le state est le chef d'atelier.
+2. Le contexte est l'etabli (memoire de travail).
+3. Les actions sont des outils qu'on branche sur l'etabli.
+Le chef decide l'ordre, l'etabli garde les infos, les outils font le travail.
 
-Context (runtime)
-- C'est la memoire de travail.
-- Il porte le node, la scene, et la geo editable.
-- Il sert de bus pour partager des infos entre les briques.
+Architecture globale
+Le pipeline se decoupe en 3 couches:
+1. Orchestration (state)
+2. Runtime (context)
+3. Actions (briques modulaires)
 
-Pipeline d'execution
-Le pipeline suit toujours la meme logique temporelle :
+1. Orchestration (state)
+Le state est la seule piece qui connait Houdini.
+Il ne fait pas le travail lui-meme, mais il decide quand le travail se fait.
+Ses responsabilites:
+- initialiser le contexte
+- preparer la geometrie editable
+- definir l'ordre d'execution
+- deleguer les actions
+- gerer le cycle de vie (enter, draw, event, exit)
+
+2. Runtime (context)
+Le contexte est une memoire partagée.
+Il contient:
+- le node
+- le scene viewer
+- la geo editable
+- les services partages entre les briques
+Il permet aux actions de communiquer sans se coupler directement entre elles.
+
+3. Actions (briques modulaires)
+Les actions sont des modules simples.
+Chaque action fait une chose precise (ex: hover, move, preview, commit).
+Le state choisit quelles actions sont actives.
+
+Cycle d'execution (vue simple)
+Chaque state suit toujours la meme logique:
 1. Setup (onEnter)
-   - Creation du contexte runtime.
-   - Preparation de la geo editable.
-   - Initialisation des briques actives.
+   - creation du contexte
+   - creation de la geo editable
+   - initialisation des actions actives
 
-2. Interaction (onMouseEvent / onKeyEvent)
-   - Lecture du contexte de la scene.
-   - Production d'un "etat courant" (hover, selection, etc).
-   - Application des actions selon cet etat.
+2. Interaction (events)
+   - lecture du contexte (hover, selection, etc.)
+   - application d'une action a partir de cet etat
 
 3. Rendu (onDraw)
-   - Dessin des guides, previews, ou feedback.
+   - dessins de guides ou previews
 
 4. Cleanup (onExit)
-   - Liberation des ressources et reset de l'etat.
+   - detacher / nettoyer
+
+Le principe cle: ordre et stabilite
+Si une action depend d'une info, elle doit passer APRES la production de cette info.
+C'est le state qui garantit cet ordre.
+Exemple: une action de move doit passer apres la production d'un hover.
 
 Dispatcher optionnel
-- Un dispatcher peut router les evenements vers les briques automatiquement.
-- Son but est de reduire le code repetitif dans les states.
-- Il ne remplace pas la logique d'ordre : le state reste responsable de l'ordre critique.
+Pour eviter de repeter les appels, on peut utiliser un dispatcher:
+- il appelle automatiquement les hooks des actions
+- il ne remplace pas l'orchestration
+Le state reste responsable de l'ordre critique.
 
-Principes de stabilite
-- Ordre clair : les donnees doivent etre produites avant d'etre consommees.
-- Separation des responsabilites : orchestration d'un cote, action de l'autre.
-- Modulaire mais previsible : chaque brique fait une chose simple, sans effets de bord cachés.
+Mini tutorial: creer un nouveau state
+1. Creer le contexte runtime.
+2. Preparer la geo editable.
+3. Brancher une action qui produit l'etat de base (hover/selection).
+4. Brancher les actions qui consomment cet etat (move/commit/etc).
+5. En event:
+   - produire l'etat de base
+   - appeler les actions dependantes
+6. En draw:
+   - afficher les feedbacks
 
-Points de friction possibles
-- Ordre d'execution non respecte = actions sans contexte.
-- Synchronisation de geo faite trop tot ou trop tard = drag casse ou data perdue.
-- Absence de feedback utilisateur = pipeline difficile a comprendre.
+Bonnes pratiques
+- Garder le state fin: orchestration seulement.
+- Garder les actions petites et testables.
+- Centraliser la production d'un etat de base (hover/selection).
+- Ne pas synchroniser la geo en plein drag.
+- Donner un feedback clair a l'utilisateur (HUD, guides).
 
 Ce document reste volontairement conceptuel.
-Les details des briques et leurs roles sont traites ailleurs.
-
-Chapitre: Implementer un nouveau state (vision conceptuelle)
-Objectif
-Creer un state qui respecte le pipeline sans se perdre dans les details.
-On reste sur le principe: hover_gadget est la source de verite pour l'information de base.
-
-Etapes logiques
-1. Initialisation
-   - Creer le contexte runtime.
-   - Preparer la geo editable.
-   - Attacher hover_gadget pour produire le hover.
-
-2. Interaction
-   - A chaque event, laisser hover_gadget calculer l'etat courant.
-   - Stocker ce hover dans le contexte pour le reste du pipeline.
-   - Les actions utilisent ce hover comme entree unique.
-
-3. Rendu
-   - Le rendu s'appuie sur l'etat courant (hover + actions).
-   - Les feedbacks visuels doivent etre coherents avec le hover.
-
-4. Nettoyage
-   - Detacher hover_gadget.
-   - Liberer les ressources temporaires.
-
-Principe cle
-Hover_gadget est la source de verite.
-Tout le reste se branche dessus, sans recalculer l'information de base.
+Les details d'implementation sont documentes ailleurs.
 
