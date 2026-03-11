@@ -90,7 +90,3 @@ Bonnes pratiques
 - Centraliser la production d'un etat de base (hover/selection).
 - Ne pas synchroniser la geo en plein drag.
 - Donner un feedback clair a l'utilisateur (HUD, guides).
-
-Ce document reste volontairement conceptuel.
-Les details d'implementation sont documentes ailleurs.
-
