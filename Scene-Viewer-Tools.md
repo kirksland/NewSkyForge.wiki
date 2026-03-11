@@ -1,4 +1,4 @@
-Pipeline Viewer States: Architecture et mise en place (guide debutant)
+Pipeline Viewer States: Architecture et mise en place
 
 Pourquoi ce pipeline existe
 L'objectif est simple: rendre les viewer states predictibles, modulaires et faciles a faire evoluer.
