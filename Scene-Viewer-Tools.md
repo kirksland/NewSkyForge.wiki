@@ -1,94 +1,52 @@
-Vue d'ensemble
-Le pipeline est construit autour de 5 pieces :
-1. State (orchestrateur)
-2. Context (donnees runtime + acces a la geo editable)
-3. Features (actions modulaires)
-4. HoverGadgetFeature (capteur d'hover, source du payload)
-5. FeatureHub (dispatcher optionnel)
+Architecture globale du pipeline viewer states
 
-Roles et responsabilites
-State
-- Decide l'assemblage des features.
-- Controle le cycle de vie (onEnter/onExit/onDraw/onMouseEvent).
-- Gere l'ordre critique (hover d'abord, actions ensuite).
-- Gere le stash (ensure_edit_geo, sync_edit_geo, push_edit_geo si besoin).
+Vision generale
+Le pipeline est pense comme une chaine d'execution claire et previsible, ou chaque piece a un role unique.
+L'objectif est de garder un systeme modulaire, mais stable, avec un ordre d'execution explicite.
 
-Context (ToolContext)
-- Stocke la reference au node, scene_viewer, services.
-- Gere la geometrie editable (stash session).
-- Fournit des helpers communs (mesh, picking, group strings).
-- Partage des "services" entre features (ex: hover payload).
+Pieces de l'architecture
+State (orchestrateur)
+- C'est la couche qui connait le contexte Houdini.
+- Elle assemble les briques et garde le controle de l'ordre.
+- Elle decide quand la geo editable est creee, quand elle est synchronisee, et quand elle est poussee.
 
-Features
-- Unites modulaires qui font une action specifique.
-- Exemples: hover move, astar, transversal loop, preview.
-- Peuvent etre actives/desactivees sans toucher au reste.
-- Doivent se concentrer sur "faire", pas sur le cycle de vie global.
+Context (runtime)
+- C'est la memoire de travail.
+- Il porte le node, la scene, et la geo editable.
+- Il sert de bus pour partager des infos entre les briques.
 
-HoverGadgetFeature
-- Capteur unique de hover (point/edge/face).
-- Produit un payload standardise: point/edge/prim/visible.
-- Doit etre execute avant les features qui consomment le hover.
+Pipeline d'execution
+Le pipeline suit toujours la meme logique temporelle :
+1. Setup (onEnter)
+   - Creation du contexte runtime.
+   - Preparation de la geo editable.
+   - Initialisation des briques actives.
 
-FeatureHub
-- Dispatcher optionnel qui appelle les hooks des features.
-- Simplifie les states en evitant le boilerplate.
-- Ne remplace pas le role du state sur l'ordre critique.
+2. Interaction (onMouseEvent / onKeyEvent)
+   - Lecture du contexte de la scene.
+   - Production d'un "etat courant" (hover, selection, etc).
+   - Application des actions selon cet etat.
 
-Ordre d'execution (workflow)
-1. onEnter
-   - State cree le context et la geo editable.
-   - HoverGadgetFeature est attache.
-   - Features sont initialisees (hub.enter ou appels directs).
+3. Rendu (onDraw)
+   - Dessin des guides, previews, ou feedback.
 
-2. onMouseEvent
-   - HoverGadgetFeature calcule le hover.
-   - Payload hover est stocke dans ctx.services.
-   - Les features d'action consomment ce hover.
-   - Exemple: HoverMoveFeature deplace des points via drag.
+4. Cleanup (onExit)
+   - Liberation des ressources et reset de l'etat.
 
-3. onDraw
-   - HoverGadgetFeature dessine les gadgets/hover.
-   - Features dessinent leurs previews (si besoin).
+Dispatcher optionnel
+- Un dispatcher peut router les evenements vers les briques automatiquement.
+- Son but est de reduire le code repetitif dans les states.
+- Il ne remplace pas la logique d'ordre : le state reste responsable de l'ordre critique.
 
-4. onExit
-   - Detach hover.
-   - Cleanup des features.
+Principes de stabilite
+- Ordre clair : les donnees doivent etre produites avant d'etre consommees.
+- Separation des responsabilites : orchestration d'un cote, action de l'autre.
+- Modulaire mais previsible : chaque brique fait une chose simple, sans effets de bord cachés.
 
-Workflow possibles
-- Hover + Move
-  - HoverGadgetFeature produit le point/edge/face.
-  - HoverMoveFeature deplace la selection en LMB drag.
+Points de friction possibles
+- Ordre d'execution non respecte = actions sans contexte.
+- Synchronisation de geo faite trop tot ou trop tard = drag casse ou data perdue.
+- Absence de feedback utilisateur = pipeline difficile a comprendre.
 
-- Hover + Astar + Loop
-  - HoverGadgetFeature produit la cible.
-  - AstarTurnFeature et TransversalLoopFeature consomment le hover.
-  - Commit dans grstr ou basegroup selon la feature.
-
-Gestion des modes
-- HoverGadgetFeature peut changer de mode (point/edge/face/face_point).
-- Les states peuvent limiter les modes autorises.
-- Le menu de state peut deleguer a HoverGadgetFeature (handle_menu_action).
-
-Frictions possibles
-- Ordre d'execution
-  - Si une feature deplace avant le hover, elle ne sait pas quoi faire.
-  - Solution: hover d'abord, action ensuite.
-
-- Concurrence sur la geo
-  - Plusieurs features qui modifient la meme geo peuvent se marcher dessus.
-  - Solution: coordonner via le state, ou des flags "is_interacting".
-
-- Stash et sync
-  - sync_edit_geo au mauvais moment peut annuler un drag en cours.
-  - Solution: le state decide quand sync, selon les features actives.
-
-- HUD et UX
-  - Sans HUD modulaire, l'utilisateur ne sait pas quoi controler.
-  - Solution: fragments HUD fournis par chaque feature + assembleur dans le state.
-
-Bonnes pratiques
-- Garder le state minimal, mais garder l'ordre critique sous controle.
-- Utiliser FeatureHub pour reduire le boilerplate.
-- Garder HoverGadgetFeature comme source unique du hover.
-- Les features qui modifient la geo doivent appeler push_edit_geo.
+Ce document reste volontairement conceptuel.
+Les details des briques et leurs roles sont traites ailleurs.
