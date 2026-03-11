@@ -1,16 +1,3 @@
-# Devnote - 2026-03-11
-
-## Sujet
-API pipeline features (hover + A* + transversal loop) apres migration draw par channels.
-
-## Objectif
-Documenter le contrat d'integration actuel pour:
-- `HoverGadgetFeature`
-- `AstarTurnFeature`
-- `TransversalLoopFeature`
-
-Et clarifier le point important: draw cible par channels (plus de `draw_all` implicite dans ces features).
-
 ## Architecture rapide
 1. `HoverGadgetFeature` gere hover/pick gadget et renvoie un payload normalise.
 2. `AstarTurnFeature` et `TransversalLoopFeature` utilisent un `PreviewService` partage.
