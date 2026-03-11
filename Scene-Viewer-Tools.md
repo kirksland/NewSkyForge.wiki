@@ -1,112 +1,100 @@
-## Architecture rapide
-1. `HoverGadgetFeature` gere hover/pick gadget et renvoie un payload normalise.
-2. `AstarTurnFeature` et `TransversalLoopFeature` utilisent un `PreviewService` partage.
-3. Chaque feature dessine uniquement ses channels via `preview.draw_channels(...)`.
+Pipeline Viewer States (hover-gadget)
 
-## PreviewService (nouveau contrat draw)
-Fichier: `python/skyforge/forge_states/preview_service.py`
+Objectif
+Ecrire clairement comment le pipeline fonctionne en termes de workflow, roles, et ordre des actions.
+Pas un guide de fonctions, mais une vision "qui fait quoi".
 
-Methodes utiles:
-- `draw_channel(handle, name)`
-- `draw_channels(handle, names)`
-- `draw_all(handle)` (debug/global uniquement)
+Vue d'ensemble
+Le pipeline est construit autour de 5 pieces :
+1. State (orchestrateur)
+2. Context (donnees runtime + acces a la geo editable)
+3. Features (actions modulaires)
+4. HoverGadgetFeature (capteur d'hover, source du payload)
+5. FeatureHub (dispatcher optionnel)
 
-Regle:
-- Dans les features metier, preferer `draw_channels` avec les channels possedes par la feature.
+Roles et responsabilites
+State
+- Decide l'assemblage des features.
+- Controle le cycle de vie (onEnter/onExit/onDraw/onMouseEvent).
+- Gere l'ordre critique (hover d'abord, actions ensuite).
+- Gere le stash (ensure_edit_geo, sync_edit_geo, push_edit_geo si besoin).
 
-## HoverGadgetFeature API
-Fichier: `python/skyforge/forge_states/features/hover_gadget_feature.py`
+Context (ToolContext)
+- Stocke la reference au node, scene_viewer, services.
+- Gere la geometrie editable (stash session).
+- Fournit des helpers communs (mesh, picking, group strings).
+- Partage des "services" entre features (ex: hover payload).
 
-### Setup
-- `HoverGadgetFeature.bind_template(template)`
-- `attach(host, ctx, kwargs, geometry=None, mode=None)`
+Features
+- Unites modulaires qui font une action specifique.
+- Exemples: hover move, astar, transversal loop, preview.
+- Peuvent etre actives/desactivees sans toucher au reste.
+- Doivent se concentrer sur "faire", pas sur le cycle de vie global.
 
-### Runtime
-- `tick(ctx, kwargs) -> (hover_payload, click_payload)`
-- `draw(ctx, kwargs)`
-- `detach(ctx, kwargs)`
+HoverGadgetFeature
+- Capteur unique de hover (point/edge/face).
+- Produit un payload standardise: point/edge/prim/visible.
+- Doit etre execute avant les features qui consomment le hover.
 
-### Etat / utilitaires
-- `set_mode(mode)`
-- `set_geometry(geo)`
-- `get_hover()`
-- `consume_click()`
-- `clear()`
+FeatureHub
+- Dispatcher optionnel qui appelle les hooks des features.
+- Simplifie les states en evitant le boilerplate.
+- Ne remplace pas le role du state sur l'ordre critique.
 
-### Payload hover
-```python
-{
-  "gadget": str | None,
-  "c1": int,
-  "c2": int,
-  "visible": bool,
-  "point": int,
-  "edge": (int, int) | None,
-  "prim": int,
-}
-```
+Ordre d'execution (workflow)
+1. onEnter
+   - State cree le context et la geo editable.
+   - HoverGadgetFeature est attache.
+   - Features sont initialisees (hub.enter ou appels directs).
 
-## AstarTurnFeature API
-Fichier: `python/skyforge/forge_states/features/astar_turn_feature.py`
+2. onMouseEvent
+   - HoverGadgetFeature calcule le hover.
+   - Payload hover est stocke dans ctx.services.
+   - Les features d'action consomment ce hover.
+   - Exemple: HoverMoveFeature deplace des points via drag.
 
-Channels possedes:
-- `CH_ASTAR_PREVIEW`
-- `CH_ASTAR_COMMITTED`
+3. onDraw
+   - HoverGadgetFeature dessine les gadgets/hover.
+   - Features dessinent leurs previews (si besoin).
 
-Methodes d'orchestration:
-- `on_enter(ctx, kwargs)`
-- `on_draw(ctx, kwargs)` -> draw seulement ses channels
-- `on_exit(ctx, kwargs)`
-- `preview_from_base_to_he(ctx, end_he)`
-- `commit_from_base_to_he(ctx, end_he)`
-- `clear_preview(ctx)`
-- `reset_all(ctx)`
-- `set_output_mode(mode)`
+4. onExit
+   - Detach hover.
+   - Cleanup des features.
 
-## TransversalLoopFeature API
-Fichier: `python/skyforge/forge_states/features/transversal_loop_feature.py`
+Workflow possibles
+- Hover + Move
+  - HoverGadgetFeature produit le point/edge/face.
+  - HoverMoveFeature deplace la selection en LMB drag.
 
-Channels possedes:
-- `CH_LOOP_PREVIEW`
-- `CH_LOOP_COMMITTED`
+- Hover + Astar + Loop
+  - HoverGadgetFeature produit la cible.
+  - AstarTurnFeature et TransversalLoopFeature consomment le hover.
+  - Commit dans grstr ou basegroup selon la feature.
 
-Methodes d'orchestration (pipeline moderne):
-- `on_enter(ctx, kwargs)`
-- `on_draw(ctx, kwargs)` -> draw seulement ses channels
-- `on_exit(ctx, kwargs)`
-- `preview_loop_from_he(ctx, he)`
-- `commit_loop_from_he(ctx, he)`
-- `preview_from_hover(ctx, hover)`
-- `commit_from_hover(ctx, hover)`
-- `clear_preview(ctx)`
-- `reset_all(ctx)`
-- `set_output_mode(mode)`
+Gestion des modes
+- HoverGadgetFeature peut changer de mode (point/edge/face/face_point).
+- Les states peuvent limiter les modes autorises.
+- Le menu de state peut deleguer a HoverGadgetFeature (handle_menu_action).
 
-Note:
-- La methode `on_mouse_event` legacy existe encore pour compat, mais le pipeline recommande passe par `HoverGadgetFeature` + appels explicites `*_from_he` / `*_from_hover`.
+Frictions possibles
+- Ordre d'execution
+  - Si une feature deplace avant le hover, elle ne sait pas quoi faire.
+  - Solution: hover d'abord, action ensuite.
 
-## Integration type dans un state
-```python
-self.hover_feature.attach(host=self, ctx=self.ctx, kwargs=kwargs, geometry=self.ctx.geometry, mode="line")
-self.astar_feature.on_enter(self.ctx, kwargs)
-self.loop_feature.on_enter(self.ctx, kwargs)
+- Concurrence sur la geo
+  - Plusieurs features qui modifient la meme geo peuvent se marcher dessus.
+  - Solution: coordonner via le state, ou des flags "is_interacting".
 
-hover, click = self.hover_feature.tick(self.ctx, kwargs)
-# convert hover -> he puis appeler A* / loop selon tool mode
+- Stash et sync
+  - sync_edit_geo au mauvais moment peut annuler un drag en cours.
+  - Solution: le state decide quand sync, selon les features actives.
 
-self.hover_feature.draw(self.ctx, kwargs)
-self.astar_feature.on_draw(self.ctx, kwargs)
-self.loop_feature.on_draw(self.ctx, kwargs)
-```
+- HUD et UX
+  - Sans HUD modulaire, l'utilisateur ne sait pas quoi controler.
+  - Solution: fragments HUD fournis par chaque feature + assembleur dans le state.
 
-## Point d'attention
-- Si le state n'appelle pas `feature.on_draw(...)`, les channels de cette feature ne sont pas visibles.
-- Avantage: plus de double draw global involontaire entre features partageant le meme `PreviewService`.
-
-## Fichiers concernes
-- `python/skyforge/forge_states/preview_service.py`
-- `python/skyforge/forge_states/features/hover_gadget_feature.py`
-- `python/skyforge/forge_states/features/astar_turn_feature.py`
-- `python/skyforge/forge_states/features/transversal_loop_feature.py`
-- `viewerState/astar_hover_blend_test_state.py`
-- `viewerState/pyd_loop_modular.py`
+Bonnes pratiques
+- Garder le state minimal, mais garder l'ordre critique sous controle.
+- Utiliser FeatureHub pour reduire le boilerplate.
+- Garder HoverGadgetFeature comme source unique du hover.
+- Les features qui modifient la geo doivent appeler push_edit_geo.
