@@ -1,4 +1,4 @@
-# Menu Docs Index
+# Menu
 
 Ces menus sont là pour **simplifier l’usage de SkyForge** au quotidien.
 L’idée est d’offrir un point d’entrée clair, personnalisable et cohérent.
