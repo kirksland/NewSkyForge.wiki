@@ -1,9 +1,5 @@
 ﻿# SkyForge Wiki
 
-Documentation interne pour le package SkyForge (Houdini) : modules Python, viewer states, outils, et pipeline.
-
-## Vue d’ensemble
-
 SkyForge est un framework de production qui unifie la logique Houdini (viewer states, outils, modules Python) et les conventions d’équipe. Cette wiki décrit les composants, les workflows et les points d’extension.
 
 ## Genèse et objectif
