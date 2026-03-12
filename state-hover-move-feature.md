@@ -1,7 +1,5 @@
 # Hover Move Feature
 
-## Purpose
-
 Moves hovered points/edges/faces using a view‑plane drag.
 Consumes the hover payload provided by hover_gadget.
 

@@ -1,7 +1,5 @@
 # Hover Gadget Feature
 
-## Purpose
-
 Provides a single, normalized hover payload (point/edge/face) using Houdini gadgets.
 This is the base interaction signal for the pipeline.
 
@@ -32,7 +30,7 @@ This is the base interaction signal for the pipeline.
 ## Menu + Hotkeys
 
 - Provides `install_menu(...)` to bind a context menu and hotkeys.
-- Default AZERTY bindings: `&` Point, `é` Edge, `"` Face.
+- Default AZERTY bindings: `&` Point, `ï¿½` Edge, `"` Face.
 
 ## HUD
 

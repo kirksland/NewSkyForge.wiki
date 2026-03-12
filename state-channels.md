@@ -1,7 +1,5 @@
 # Channels
 
-## Purpose
-
 Explain preview channels and how features share a PreviewService instance.
 
 ## PreviewService Overview

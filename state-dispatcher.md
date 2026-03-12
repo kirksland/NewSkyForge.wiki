@@ -1,7 +1,5 @@
 # Dispatcher
 
-## Purpose
-
 Describe the FeatureHub dispatcher used to route viewer-state callbacks to features.
 
 ## What It Is

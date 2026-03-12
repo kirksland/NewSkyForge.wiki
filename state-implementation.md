@@ -1,10 +1,5 @@
 # Viewer State Implementation
 
-## Goal
-
-Define a consistent structure for states that compose multiple modules.
-The state owns ordering, the context owns runtime data, modules do the work.
-
 ## Minimal Structure
 
 1. Create context: initialize ToolContext and prepare editable geometry.

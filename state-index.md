@@ -1,6 +1,5 @@
 # Viewer State Pipeline
 
-## Overview
 
 This section documents the modular viewer state pipeline: the state, the dispatcher, the context, and the features.
 

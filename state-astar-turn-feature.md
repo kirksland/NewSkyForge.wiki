@@ -1,7 +1,5 @@
 # A* Turn Feature
 
-## Purpose
-
 Provides A* edge path preview and commit on half‑edge meshes.
 It writes committed paths into the node group string (`grstr`) and maintains a base edge (`basegroup`).
 

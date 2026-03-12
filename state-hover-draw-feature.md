@@ -1,7 +1,5 @@
 # Hover Draw Feature
 
-## Purpose
-
 Draws a polyline by adding points with LMB, and dragging the last point.
 Compatible with hover pipeline and curveutils snapping.
 
