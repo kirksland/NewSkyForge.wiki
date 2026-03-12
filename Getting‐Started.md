@@ -51,3 +51,12 @@ You should also see:
 
 ---
 
+
+<div style="display:flex; gap:16px;">
+  <div style="flex:1;">
+    Contenu colonne 1
+  </div>
+  <div style="flex:1;">
+    Contenu colonne 2
+  </div>
+</div>
