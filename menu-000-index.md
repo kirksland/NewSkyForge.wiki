@@ -13,6 +13,6 @@ En résumé, `forge_tools` fournit un **pipeline de menu** :
 
 ## Pages
 
-- [Forge Tools Overview](menu-010-forge_tools.md)
-- [Custom Palette HDA](menu-020-custom_palette_hda.md)
-- [Simple Menu HDA](menu-030-simple_menu_hda.md)
+- [Forge Tools Overview](menu-010-forge_tools)
+- [Custom Palette HDA](menu-020-custom_palette_hda)
+- [Simple Menu HDA](menu-030-simple_menu_hda
