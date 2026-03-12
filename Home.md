@@ -22,9 +22,6 @@ SkyForge est né du besoin d’avoir une base commune, stable et extensible pour
 ## Index des sections
 
 - [Viewer State Pipeline](state-index)
-- [Scene Viewer Framework](Scene-Viewer-Tools)
-- [Scene Viewer API](Scene-Viewer-API)
-- [Pipeline Tools](Pipeline-Tools)
 - [Menu | technical](menu_panel)
 - [Menu | user](menu_user)
 
