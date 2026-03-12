@@ -16,8 +16,8 @@ SkyForge est né du besoin d’avoir une base commune, stable et extensible pour
 ## Index des sections
 
 - [Viewer State Pipeline](state-index)
-- [Menu | technical](menu_panel)
-- [Menu | user](menu_user)
+- [Menu](menu-000-index)
+
 
 ## Référence modules
 
