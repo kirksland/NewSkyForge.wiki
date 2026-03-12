@@ -42,6 +42,21 @@ Call it whenever the topology might have changed.
 Never mutate geometry directly without push/commit.
 Always commit changes through `ctx.push_edit_geo()`.
 
+
+```mermaid
+graph TD
+
+ViewerState --> FeatureHub
+FeatureHub --> HoverFeature
+FeatureHub --> AstarTurnFeature
+FeatureHub --> TransversalLoopFeature
+
+HoverFeature --> ctx_hover
+AstarTurnFeature --> ctx_hover
+TransversalLoopFeature --> ctx_hover
+```
+
+
 ## See Also
 
 - [State Pipeline](state-state-pipeline)
