@@ -1,11 +1,5 @@
 # Menu Docs Index
 
-## Purpose
-
-Index central des pages “menu” pour le module Python `skyforge.forge_tools`.
-
-## Intentions
-
 Ces menus sont là pour **simplifier l’usage de SkyForge** au quotidien.
 L’idée est d’offrir un point d’entrée clair, personnalisable et cohérent.
 
