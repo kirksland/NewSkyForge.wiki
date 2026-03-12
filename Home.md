@@ -15,10 +15,9 @@ SkyForge est né du besoin d’avoir une base commune, stable et extensible pour
 
 ## Démarrer
 
-- [Getting Started](Getting-Started)
-- [Architecture Générale](Architecture-générale)
-- [Coding Conventions](Coding-Conventions)
-- [Roadmap](Roadmap)
+- [Getting Started](Getting‐Started)
+
+
 
 ## Index des sections
 
