@@ -15,7 +15,7 @@ SkyForge est né du besoin d’avoir une base commune, stable et extensible pour
 
 - [Viewer State Pipeline](state-index)
 - [Menu](menu-000-index)
-
+- [Vex](CustomVex)
 
 ## Référence modules
 
