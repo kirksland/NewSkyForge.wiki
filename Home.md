@@ -1,5 +1,5 @@
 ﻿<p align="center">
-    <img src="horizontalSF.png" alt="SkyForge Icon" width="800">
+    <img src="slide_skyforge.png" alt="SkyForge Icon" width="800">
 </p >
 
 SkyForge est un framework de production qui unifie la logique Houdini (viewer states, outils, modules Python) et les conventions d’équipe.
