@@ -1,10 +1,6 @@
 # Getting Started
 ## Package Installation
 
-SkyForge uses Houdini’s native **package system**.
-
-### 1️⃣ Clone the Repository
-
 Clone the SkyForge repository inside your Houdini packages directory.
 
 On Windows, this is typically:

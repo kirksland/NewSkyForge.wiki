@@ -1,6 +1,6 @@
 ﻿# SkyForge Wiki
 
-SkyForge est un framework de production qui unifie la logique Houdini (viewer states, outils, modules Python) et les conventions d’équipe. Cette wiki décrit les composants, les workflows et les points d’extension.
+SkyForge est un framework de production qui unifie la logique Houdini (viewer states, outils, modules Python) et les conventions d’équipe.
 
 ## Genèse et objectif
 
@@ -12,8 +12,6 @@ SkyForge est né du besoin d’avoir une base commune, stable et extensible pour
 ## Démarrer
 
 - [Getting Started](Getting‐Started)
-
-
 
 ## Index des sections
 
