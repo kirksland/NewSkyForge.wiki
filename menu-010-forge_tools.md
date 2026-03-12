@@ -24,6 +24,6 @@ Structure minimale :
 
 ## See Also
 
-- [Index Menu](menu-000-index.md)
-- [Custom Palette HDA](menu-020-custom_palette_hda.md)
-- [Simple Menu HDA](menu-030-simple_menu_hda.md)
+- [Index Menu](menu-000-index)
+- [Custom Palette HDA](menu-020-custom_palette_hda)
+- [Simple Menu HDA](menu-030-simple_menu_hda)

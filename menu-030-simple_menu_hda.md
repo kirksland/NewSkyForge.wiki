@@ -28,6 +28,6 @@ Pour les SOP HDAs :
 
 ## See Also
 
-- [Index Menu](menu-000-index.md)
-- [Forge Tools Overview](menu-010-forge_tools.md)
-- [Custom Palette HDA](menu-020-custom_palette_hda.md)
+- [Index Menu](menu-000-index)
+- [Forge Tools Overview](menu-010-forge_tools)
+- [Custom Palette HDA](menu-020-custom_palette_hda)

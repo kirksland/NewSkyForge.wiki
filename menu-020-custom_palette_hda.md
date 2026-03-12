@@ -37,6 +37,6 @@ La palette construit un catalogue depuis :
 
 ## See Also
 
-- [Index Menu](menu-000-index.md)
-- [Forge Tools Overview](menu-010-forge_tools.md)
-- [Simple Menu HDA](menu-030-simple_menu_hda.md)
+- [Index Menu](menu-000-index)
+- [Forge Tools Overview](menu-010-forge_tools)
+- [Simple Menu HDA](menu-030-simple_menu_hda)
