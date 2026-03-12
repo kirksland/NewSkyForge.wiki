@@ -1,5 +1,3 @@
-# Concepts
-
 Central list of the key concepts that make the modular viewer state pipeline work.
 
 ## Feature
