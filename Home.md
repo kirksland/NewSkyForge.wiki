@@ -1,38 +1,27 @@
-<p align="center">
-  <img width="350" height="350" alt="newForgewhite" src="https://github.com/user-attachments/assets/a60308ed-7f06-442b-9150-1e22c5cf6eff">
-</p>
+# Viewer State Pipeline
 
-# Preview Feature
+## Overview
 
-## Purpose
+This section documents the modular viewer state pipeline: the state, the dispatcher, the context, and the features.
 
-Shared preview service wrapper.
-Draws hover/guide channels (points, edges, faces) in a centralized place.
+## Start Here
 
-## Inputs / Dependencies
-
-- Requires a PreviewService (created if missing).
-- Consumes `ctx.services["hit"]` for generic hover preview when enabled.
-
-## Lifecycle
-
-- on_enter: creates preview service and hover channels.
-- on_exit: hides all channels.
-- on_mouse_event: updates hover channels from `hit`.
-- on_draw: draws all channels.
-
-## Notes
-
-- Typically used by states that rely on `hit_info` (legacy or non‑gadget).
-- Point radius can be updated via `apply_point_radius(ctx)`.
-
-## See Also
-
-- [Channels](state-channels)
-- [Tool Context](state-tool-context)
+- [Concepts](state-concepts)
 - [State Pipeline](state-state-pipeline)
+- [Tool Context](state-tool-context)
+- [Dispatcher](state-dispatcher)
+- [Channels](state-channels)
+- [Implementation Overview](state-implementation)
+
+## Features
+
+- [Preview Feature](state-preview-feature)
+- [Hover Gadget Feature](state-hover-gadget-feature)
+- [Hover Draw Feature](state-hover-draw-feature)
+- [Hover Move Feature](state-hover-move-feature)
+- [A* Turn Feature](state-astar-turn-feature)
+- [Transversal Loop Feature](state-transversal-loop-feature)
 
 ## Navigation
 
-- [State Index](state-index)
-- [Wiki Index](Home)
+- [Back to Wiki Index](Home)
