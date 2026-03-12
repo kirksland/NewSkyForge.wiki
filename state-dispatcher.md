@@ -39,12 +39,12 @@ FeatureHub is a small, ordered dispatcher. It calls feature hooks if they exist:
 
 ## See Also
 
-- [State Pipeline](state_pipeline.md)
-- [Concepts](concepts.md)
-- [Hover Gadget Feature](hover_gadget_feature.md)
-- [Preview Feature](preview_feature.md)
+- [State Pipeline](state-state-pipeline)
+- [Concepts](state-concepts)
+- [Hover Gadget Feature](state-hover-gadget-feature)
+- [Preview Feature](state-preview-feature)
 
 ## Navigation
 
-- [State Index](index.md)
-- [Wiki Index](../index.md)
+- [State Index](state-index)
+- [Wiki Index](Home)

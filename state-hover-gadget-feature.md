@@ -40,11 +40,11 @@ This is the base interaction signal for the pipeline.
 
 ## See Also
 
-- [Dispatcher](dispatcher.md)
-- [Tool Context](tool_context.md)
-- [State Pipeline](state_pipeline.md)
+- [Dispatcher](state-dispatcher)
+- [Tool Context](state-tool-context)
+- [State Pipeline](state-state-pipeline)
 
 ## Navigation
 
-- [State Index](index.md)
-- [Wiki Index](../index.md)
+- [State Index](state-index)
+- [Wiki Index](Home)

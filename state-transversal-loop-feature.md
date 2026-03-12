@@ -33,11 +33,11 @@ Writes committed loop to `grstr`.
 
 ## See Also
 
-- [Channels](channels.md)
-- [Preview Feature](preview_feature.md)
-- [Tool Context](tool_context.md)
+- [Channels](state-channels)
+- [Preview Feature](state-preview-feature)
+- [Tool Context](state-tool-context)
 
 ## Navigation
 
-- [State Index](index.md)
-- [Wiki Index](../index.md)
+- [State Index](state-index)
+- [Wiki Index](Home)

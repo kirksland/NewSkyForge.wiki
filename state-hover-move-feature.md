@@ -29,11 +29,11 @@ Consumes the hover payload provided by hover_gadget.
 
 ## See Also
 
-- [Hover Gadget Feature](hover_gadget_feature.md)
-- [Tool Context](tool_context.md)
-- [State Pipeline](state_pipeline.md)
+- [Hover Gadget Feature](state-hover-gadget-feature)
+- [Tool Context](state-tool-context)
+- [State Pipeline](state-state-pipeline)
 
 ## Navigation
 
-- [State Index](index.md)
-- [Wiki Index](../index.md)
+- [State Index](state-index)
+- [Wiki Index](Home)

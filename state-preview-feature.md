@@ -24,11 +24,11 @@ Draws hover/guide channels (points, edges, faces) in a centralized place.
 
 ## See Also
 
-- [Channels](channels.md)
-- [Tool Context](tool_context.md)
-- [State Pipeline](state_pipeline.md)
+- [Channels](state-channels)
+- [Tool Context](state-tool-context)
+- [State Pipeline](state-state-pipeline)
 
 ## Navigation
 
-- [State Index](index.md)
-- [Wiki Index](../index.md)
+- [State Index](state-index)
+- [Wiki Index](Home)

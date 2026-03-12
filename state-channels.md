@@ -37,12 +37,12 @@ Each channel is one of:
 
 ## See Also
 
-- [Preview Feature](preview_feature.md)
-- [Hover Draw Feature](hover_draw_feature.md)
-- [A* Turn Feature](astar_turn_feature.md)
-- [Transversal Loop Feature](transversal_loop_feature.md)
+- [Preview Feature](state-preview-feature)
+- [Hover Draw Feature](state-hover-draw-feature)
+- [A* Turn Feature](state-astar-turn-feature)
+- [Transversal Loop Feature](state-transversal-loop-feature)
 
 ## Navigation
 
-- [State Index](index.md)
-- [Wiki Index](../index.md)
+- [State Index](state-index)
+- [Wiki Index](Home)

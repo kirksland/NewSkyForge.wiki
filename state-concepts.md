@@ -48,12 +48,12 @@ Always commit changes through `ctx.push_edit_geo()`.
 
 ## See Also
 
-- [State Pipeline](state_pipeline.md)
-- [Tool Context](tool_context.md)
-- [Dispatcher](dispatcher.md)
-- [Channels](channels.md)
+- [State Pipeline](state-state-pipeline)
+- [Tool Context](state-tool-context)
+- [Dispatcher](state-dispatcher)
+- [Channels](state-channels)
 
 ## Navigation
 
-- [State Index](index.md)
-- [Wiki Index](../index.md)
+- [State Index](state-index)
+- [Wiki Index](Home)
