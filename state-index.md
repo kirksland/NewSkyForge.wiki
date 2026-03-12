@@ -2,23 +2,9 @@
 
 
 This section documents the modular viewer state pipeline:
-## Start Here
-
-- [Concepts](state-concepts)
-- [State Pipeline](state-state-pipeline)
-- [Tool Context](state-tool-context)
-- [Dispatcher](state-dispatcher)
-- [Channels](state-channels)
-- [Implementation Overview](state-implementation)
-
-## Features
-
-- [Preview Feature](state-preview-feature)
-- [Hover Gadget Feature](state-hover-gadget-feature)
-- [Hover Draw Feature](state-hover-draw-feature)
-- [Hover Move Feature](state-hover-move-feature)
-- [A* Turn Feature](state-astar-turn-feature)
-- [Transversal Loop Feature](state-transversal-loop-feature)
+| Start Here | Features |
+|---|---|
+| - [Concepts](state-concepts)<br>- [State Pipeline](state-state-pipeline)<br>- [Tool Context](state-tool-context)<br>- [Dispatcher](state-dispatcher)<br>- [Channels](state-channels)<br>- [Implementation Overview](state-implementation) | - [Preview Feature](state-preview-feature)<br>- [Hover Gadget Feature](state-hover-gadget-feature)<br>- [Hover Draw Feature](state-hover-draw-feature)<br>- [Hover Move Feature](state-hover-move-feature)<br>- [A* Turn Feature](state-astar-turn-feature)<br>- [Transversal Loop Feature](state-transversal-loop-feature) |
 
 ## Navigation
 
