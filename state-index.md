@@ -1,8 +1,7 @@
 # Viewer State Pipeline
 
 
-This section documents the modular viewer state pipeline: the state, the dispatcher, the context, and the features.
-
+This section documents the modular viewer state pipeline:
 ## Start Here
 
 - [Concepts](state-concepts)
