@@ -7,10 +7,7 @@
 # 🖥️ UX
 
 - [Scene Viewer Framework](state-index)
-- [Scene Viewer API](Scene-Viewer-API)
-- [Menu | technical  ](menu_panel)
-- [Menu | user ](menu_user)
-
+- [Menu](menu-000-index)
 
 # 🧠 Modules
 
