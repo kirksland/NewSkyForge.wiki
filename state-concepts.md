@@ -1,70 +1,204 @@
-Central list of the key concepts that make the modular viewer state pipeline work.
+## Pipeline API — Référence complète (2026-03-16)
 
-## Feature
+### Objectif
+Documenter le pipeline “viewer state → tool context → features → hub”, avec l’API, les dépendances, et les contrats d’usage.
 
-Small, focused unit of interaction with optional hooks:
-- on_enter, on_exit, on_draw
-- on_mouse_event, on_key_event
-- handle_menu_action
+---
 
-## Dispatcher
+## 1) Vue globale (résumé)
 
-FeatureHub is the ordered dispatcher that forwards viewer-state callbacks.
-It is best-effort and never throws to the caller.
+**Viewer State**  
+→ crée `ToolContext`  
+→ instancie des **features**  
+→ délègue à `FeatureHub` (dispatch + HUD + ordre)
 
-## Context
+**ToolContext**  
+→ stocke toutes les données runtime (geo, edit_geo, services, modes)
 
-ToolContext is the shared runtime data bus.
-It caches geometry, handles editable stash sessions, and stores services.
+**FeatureHub**  
+→ ordonne par `provides/requires`  
+→ dispatch les events  
+→ gère HUD
 
-## Services
+**Features**  
+→ unités modulaires  
+→ écrivent/consomment des `services`  
+→ peuvent exposer `builder_schema()` pour le Builder
 
-Services are named shared objects in `ctx.services`.
-They are the only supported way for features to share data.
+---
 
-## Hover First
+## 2) ToolContext — API & Services
 
-Hover is the base signal. Action features depend on hover outputs.
-Always update hover before action features in onMouseEvent.
+### Champs clés
+- `node`: node Houdini bindé
+- `geometry`: geo read‑only (node.geometry)
+- `edit_geo`: geo editable (stash)
+- `mesh`: HalfEdgeMesh (topologie)
+- `gi`: GeometryIntersector (ray pick)
+- `services`: dict partagé (ex: `hover`, `preview`, `selection_payload`, `host`)
+- `mode`, `select_mode`, `tool_mode` (modes unifiés)
 
-## Preview Channels
+### Méthodes importantes
+- `set_node(node)` → bind le node + cache les parms
+- `set_service(name, value)` / `get_service(name)`
+- `ensure_geo()` → refresh `geometry`
+- `ensure_mesh(geo=None)` → rebuild GI + mesh si topo changée
+- `ensure_edit_geo()` → stash editable (`edit_geo`)
+- `push_edit_geo()` → push edit_geo dans stash
 
-PreviewService channels are named drawables.
-They are cheap to update and must be hidden on exit.
+### Tokens de services standards
+| Service | Type | Fournisseur attendu | Usage |
+|---|---|---|---|
+| `hover` | dict | HoverGadgetFeature | payload hover (edge/point/prim) |
+| `preview` | PreviewService | BaseState (auto) | hub de drawables |
+| `selection_payload` | dict | State / hub | payload de sélection |
+| `host` | viewer state | BaseState | accès au state depuis feature |
 
-## Topology Awareness
+---
 
-`ensure_mesh()` only rebuilds on topology changes.
-Call it whenever the topology might have changed.
+## 3) BaseState — API standard
 
-## Commit Discipline
+### `bind_context(ctx, kwargs, ensure_geo=True, ensure_mesh=True)`
+Fait :
+- bind `node`
+- expose `host` dans `ctx.services`
+- ensure `geometry` / `mesh`
+- **crée PreviewService** si absent (via `ensure_preview`)
 
-Never mutate geometry directly without push/commit.
-Always commit changes through `ctx.push_edit_geo()`.
+### `ensure_preview(ctx, prefix=None)`
+Crée un `PreviewService` (si absent) et le stocke dans `ctx.services["preview"]`.
 
+### `enter_with_hud(hub, ctx, kwargs, base_template=None, update=True)`
+Appelle :
+1. `hub.enter(...)`
+2. `hub.apply_hud(...)`
+3. `hub.update_hud(...)`
 
-```mermaid
-graph TD
+---
 
-ViewerState --> FeatureHub
-FeatureHub --> HoverFeature
-FeatureHub --> AstarTurnFeature
-FeatureHub --> TransversalLoopFeature
+## 4) FeatureHub — API (dispatch + ordre)
 
-HoverFeature --> ctx_hover
-AstarTurnFeature --> ctx_hover
-TransversalLoopFeature --> ctx_hover
+### Ordre
+Basé sur `provides` / `requires`.  
+Si une feature consomme un token sans provider, l’ordre reste “best effort”.
+
+### Dispatch
+- `enter(ctx, kwargs)`
+- `exit(ctx, kwargs)`
+- `draw(ctx, kwargs)`
+- `mouse(ctx, kwargs, stop_on_consume=False)`
+- `mouse_collect(ctx, kwargs, payload_picker=None, stop_on_consume=False)`
+- `key(ctx, kwargs, stop_on_consume=False)`
+- `menu(ctx, kwargs, stop_on_consume=False)`
+- `menu_pre_open(ctx, kwargs, stop_on_consume=False)`
+
+### HUD
+Chaque feature peut exposer :
+- `hud_template()` → rows
+- `hud_values(ctx)`
+
+Le hub merge les rows, filtre les ids, et met à jour le HUD.
+
+Option : une feature peut désactiver sa contribution HUD avec  
+`feature.hud_enabled = False`.
+
+---
+
+## 5) Features — Contrat minimal
+
+### Attributs
+- `name`: id logique
+- `provides = (...)`
+- `requires = (...)`
+
+### Hooks
+Optionnels, appelés par le Hub :
+- `on_enter(ctx, kwargs)`
+- `on_exit(ctx, kwargs)`
+- `on_mouse_event(ctx, kwargs)`
+- `on_key_event(ctx, kwargs)`
+- `on_draw(ctx, kwargs)`
+- `on_menu_pre_open(kwargs)`
+- `handle_menu_action(kwargs)`
+
+### HUD (optionnel)
+```
+def hud_template(self): return [...]
+def hud_values(self, ctx): return {...}
 ```
 
+### Builder schema (optionnel)
+```
+@staticmethod
+def builder_schema():
+    return { "setup": [ ... ] }
+```
 
-## See Also
+---
 
-- [State Pipeline](state-state-pipeline)
-- [Tool Context](state-tool-context)
-- [Dispatcher](state-dispatcher)
-- [Channels](state-channels)
+## 6) Preview — API consolidée
 
-## Navigation
+### PreviewService (objet)
+Contient des **channels** (line/points/faces).  
+Les features écrivent dedans, puis le service dessine.
 
-- [State Index](state-index)
-- [Wiki Index](Home)
+### PreviewFeature
+Rôle :
+- fournit/consomme `preview` (service central)
+- option `enable_hover`: crée et met à jour les channels hover
+
+### Channels majeurs
+- Hover: `hover_edge`, `hover_point`, `hover_face`, `point_rest`
+- Astar: `CH_ASTAR_PREVIEW`, `CH_ASTAR_COMMITTED`
+- Loop: `CH_LOOP_PREVIEW`, `CH_LOOP_COMMITTED`
+- Draw: `CH_CURVE_POINTS`, `CH_CURVE_LINE`
+
+---
+
+## 7) Hover — API consolidée
+
+### HoverGadgetFeature
+Fournit : `hover`  
+Payload standard :
+```
+{
+  "gadget": "...",
+  "c1": int,
+  "c2": int,
+  "visible": bool,
+  "point": int,
+  "edge": (p0, p1),
+  "prim": int
+}
+```
+
+Options :
+- `use_edit_geo`: resync gadgets sur edit_geo
+
+---
+
+## 8) Modes unifiés (select / tool)
+
+### Select
+- `SELECT_POINT`, `SELECT_EDGE`, `SELECT_FACE`
+- `SELECT_ORDER`
+
+### Tool
+- `TOOL_MOVE`, `TOOL_CUT`, `TOOL_DRAW`
+- `TOOL_ORDER`
+
+Compat :
+- `AUTO_AXIS_SELECT_ORDER`
+- `AUTO_AXIS_TOOL_ORDER`
+- `TOOL_MODE_DRAW`
+
+---
+
+## 9) Règles de stabilité (best practices)
+
+1. **Le service `preview` doit être unique**
+   → base state l’initialise automatiquement.
+2. **Chaque feature doit déclarer ses `requires`**
+   → sinon ordre et dépendances implicites.
+3. **Le hover générique passe par `HoverGadgetFeature`**
+   → et alimente `PreviewFeature(enable_hover=True)` si besoin.
